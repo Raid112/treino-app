@@ -1,4 +1,4 @@
-const CACHE_NAME = 'treino-v37';
+const CACHE_NAME = 'treino-v38';
 const ASSETS = [
   './',
   './index.html',
