@@ -15,7 +15,7 @@ globalThis.localStorage = {
 };
 const sandbox = {};
 new Function('globalThis', src.slice(0, cut > 0 ? cut : src.length) + ';globalThis.__x = {' +
-  'BLOCO_DES694, WEEK_DATA, DAY_DEFS, EXECUTION_PROFILES, Workout, Storage, getDietWeekPlan, runLabel, ' +
+  'BLOCO_DES694, WEEK_DATA, DAY_DEFS, EXECUTION_PROFILES, Workout, Storage, getDietWeekPlan, runLabel, formatHistoryExercise, ' +
   'validateRunningPlanPayload, setApprovedRunningPlan, runTargetLabel};')(sandbox);
 const { BLOCO_DES694: B, WEEK_DATA, DAY_DEFS, EXECUTION_PROFILES: EP, Workout, Storage, getDietWeekPlan, runLabel } = sandbox.__x;
 
@@ -28,7 +28,7 @@ ok(Object.keys(WEEK_DATA).length === 6, 'WEEK_DATA tem 6 semanas');
 
 const esperado = {
   1: ['Hipertrofia', 4, 8, 70, 3, 8, 62.5], 2: ['Forca', 4, 5, 80, 3, 5, 72.5],
-  3: ['Hipertrofia', 4, 8, 72.5, 3, 8, 65], 4: ['Forca', 3, 4, 85, 3, 5, 75],
+  3: ['Hipertrofia', 4, 8, 72.5, 3, 8, 65], 4: ['Hipertrofia', 3, 10, null, 3, 10, null],
   5: ['Hipertrofia', 3, 8, 75, 2, 8, 65],   6: ['Forca', 3, 3, 87.5, 2, 5, 72.5]
 };
 for (const [wk, [theme, ps, pr, pp, ss, sr, sp]] of Object.entries(esperado)) {
@@ -50,13 +50,32 @@ for (let wk = 1; wk <= 6; wk++) for (let d = 1; d <= DAY_DEFS.length; d++) {
     maxEx = Math.max(maxEx, w.exercises.length);
     for (const ex of w.exercises) {
       if (ex.actual.topSet) { console.error(`  top set em S${wk}D${d}`); erros++; }
-      if (!(ex.planned.weight > 0) || ex.planned.weight % 2.5 !== 0) { console.error(`  carga inválida S${wk}D${d}`); erros++; }
+      if (wk === 4 ? ex.planned.weight !== null || !ex.planned.loadInstruction || ex.actual.superMeta !== null : !(ex.planned.weight > 0) || ex.planned.weight % 2.5 !== 0) { console.error(`  carga inválida S${wk}D${d}`); erros++; }
     }
   } catch (e) { console.error(`  S${wk}D${d}: ${e.message}`); erros++; }
 }
-ok(erros === 0, 'generateWorkout roda em 36 combinações, sem top set e com carga em passos de 2,5 kg');
+ok(erros === 0, '36 combinações: S4 sem kg inventados; demais cargas em passos de 2,5 kg');
 ok(maxEx === 2, 'no máximo 2 exercícios de barra por treino');
 
+for (const d of [1, 2, 3, 5]) {
+  const s3 = Workout.generateWorkout({ ...cfg, currentWeek: 3 }, d);
+  const s4 = Workout.generateWorkout({ ...cfg, currentWeek: 4 }, d);
+  ok(JSON.stringify(s4.exercises.map(x => x.lift)) === JSON.stringify(s3.exercises.map(x => x.lift))
+    && s4.exercises.every(x => x.planned.sets === 3 && x.planned.reps === 10
+      && /RPE 7–8/.test(x.planned.loadInstruction) && /8 repetições/.test(x.planned.loadInstruction)
+      && /não souber/.test(x.planned.loadInstruction)), `S4 D${d}: mesmos exercícios da hipertrofia e 3×10 com instrução explícita`);
+}
+
+{
+  const { formatHistoryExercise } = sandbox.__x;
+  const old = [{ date:'2026-11-25', week:3, dayNum:1, cycleId:cfg.cycleId, completed:true,
+    exercises:[{lift:'squat', planned:{sets:4, reps:8, weight:100}, actual:{weight:100, setsCompleted:4}}] }];
+  localStorage.setItem('wu_history', JSON.stringify(old));
+  const before = localStorage.getItem('wu_history');
+  const s4 = Workout.generateWorkout({ ...cfg, currentWeek:4 }, 1);
+  ok(localStorage.getItem('wu_history') === before, 'gerar S4 não altera histórico anterior');
+  ok(/carga não registrada/.test(formatHistoryExercise(s4.exercises[0])), 'histórico sem carga informa ausência em vez de nullkg');
+}
 const s1d1 = Workout.generateWorkout({ ...cfg, currentWeek: 1 }, 1, new Date(2026, 10, 9, 12));
 ok(s1d1.exercises[0].lift === 'squat' && s1d1.exercises[0].planned.sets === 4
    && s1d1.exercises[0].planned.reps === 8 && s1d1.exercises[0].planned.weight === 105,

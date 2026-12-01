@@ -990,16 +990,17 @@ const BLOCO_DES694 = {
   alvos: { teste5kMax: '34:00', pesoMa7Max: 105.5, e1rmMin: 446 }
 };
 
-// Forca do bloco 3 (decisao do Caio em 09/11/2026). Semanas impares = hipertrofia
-// (series de 8, super meta de reps na ultima serie); pares = forca (super meta de
-// carga). Sem top set, sem deload fixo e sem teste 5K na S6 (teste suspenso desde
+// Forca do bloco 3 (decisao do Caio em 09/11/2026); S4 alterada para 3×10
+// com carga ajustavel a RPE 7–8. As outras semanas mantem seus esquemas originais.
+// Sem top set, sem deload fixo e sem teste 5K na S6 (teste suspenso desde
 // 26/10). Os % sao a carga de partida; a recalibragem corrige pelo levantado.
 // Temas reusam chaves existentes de EXECUTION_PROFILES de proposito.
 const WEEK_DATA = {
   1: { theme:'Hipertrofia', block:'Hipertrofia (cut)', bn:1, p:{s:4,r:8,pct:70},   sec:{s:3,r:8,pct:62.5} },
   2: { theme:'Forca',       block:'Força (cut)',       bn:1, p:{s:4,r:5,pct:80},   sec:{s:3,r:5,pct:72.5} },
   3: { theme:'Hipertrofia', block:'Hipertrofia (cut)', bn:1, p:{s:4,r:8,pct:72.5}, sec:{s:3,r:8,pct:65} },
-  4: { theme:'Forca',       block:'Força (cut)',       bn:1, p:{s:3,r:4,pct:85},   sec:{s:3,r:5,pct:75} },
+  4: { theme:'Hipertrofia', block:'Hipertrofia (cut)', bn:1, p:{s:3,r:10,pct:null}, sec:{s:3,r:10,pct:null}, manualLoad:true,
+       nota:'3×10 a RPE 7–8: use carga ligeiramente menor que a de 8 repetições; ajuste pelo esforço. Se não souber a carga anterior, escolha uma carga conservadora e ajuste, sem estimar kg.' },
   5: { theme:'Hipertrofia', block:'Hipertrofia (cut)', bn:1, p:{s:3,r:8,pct:75},   sec:{s:2,r:8,pct:65} },
   6: { theme:'Forca',       block:'Força (cut)',       bn:1, p:{s:3,r:3,pct:87.5}, sec:{s:2,r:5,pct:72.5} }
 };
@@ -1242,7 +1243,8 @@ function formatHistoryExercise(ex) {
       ? '' : ` · dor no joelho ${actual.kneePain}/10`;
     return `${ex.name}: Escadinha ${done.length}/${plannedSteps.length} · ${doneReps}/${totalReps} reps — ${execution}${replacement}${stopped}${pain}`;
   }
-  return `${ex?.name || 'Exercício'}: ${actual.setsCompleted || 0}x${planned.reps} @ ${actual.weight || planned.weight}kg`;
+  const weight = actual.weight ?? planned.weight;
+  return `${ex?.name || 'Exercício'}: ${actual.setsCompleted || 0}x${planned.reps} · ${Number.isFinite(weight) && weight > 0 ? `${weight}kg` : 'carga não registrada'}`;
 }
 
 function formatTopSetPrescription(ts) {
@@ -2419,10 +2421,10 @@ const Workout = {
     if (dayDef.type === 'strength' && !base.special) {
       dayDef.exercises.forEach(ex => {
         const scheme = ex.level === 'primary' ? wd.p : wd.sec;
-        const w = this.calcWeight(config.oneRM[ex.lift], scheme.pct);
+        const w = wd.manualLoad ? null : this.calcWeight(config.oneRM[ex.lift], scheme.pct);
         const ladder = this.initForceLadder(wd, ex, config);
         const planned = { sets: scheme.s, reps: scheme.r, percentage: scheme.pct,
-          weight: ladder ? ladder.loadCapKg : w };
+          weight: ladder ? ladder.loadCapKg : w, ...(wd.manualLoad ? { loadInstruction: wd.nota } : {}) };
         if (ladder) Object.assign(planned, {
           ladderSteps: ladder.plannedSteps, loadCapKg: ladder.loadCapKg,
           loadSourceWeek: ladder.loadSourceWeek, loadBlocked: ladder.loadBlocked,
@@ -2432,7 +2434,7 @@ const Workout = {
           name: LIFT_NAMES[ex.lift], type: ex.level, lift: ex.lift,
           planned,
           actual: { weight: null, setsCompleted: 0, completedSetIndices: [],
-            superMeta: ladder ? null : (ex.level === 'primary' ? this.initSuperMeta(wd.theme, scheme, w, wd.rpeCap) : null),
+            superMeta: ladder || wd.manualLoad ? null : (ex.level === 'primary' ? this.initSuperMeta(wd.theme, scheme, w, wd.rpeCap) : null),
             topSet: ladder ? null : this.initTopSet(wd, ex, config),
             ...(ladder ? { ladderSteps: ladder.actualSteps, kneePain: null, ladderStopped: false, ladderStopReason: null } : {}) }
         });
@@ -2442,10 +2444,10 @@ const Workout = {
     if (dayDef.type === 'combined' && !base.special) {
       const ex = dayDef.strength;
       const scheme = ex.level === 'primary' ? wd.p : wd.sec;
-      const w = this.calcWeight(config.oneRM[ex.lift], scheme.pct);
+      const w = wd.manualLoad ? null : this.calcWeight(config.oneRM[ex.lift], scheme.pct);
       const ladder = this.initForceLadder(wd, ex, config);
       const planned = { sets: scheme.s, reps: scheme.r, percentage: scheme.pct,
-        weight: ladder ? ladder.loadCapKg : w };
+        weight: ladder ? ladder.loadCapKg : w, ...(wd.manualLoad ? { loadInstruction: wd.nota } : {}) };
       if (ladder) Object.assign(planned, {
         ladderSteps: ladder.plannedSteps, loadCapKg: ladder.loadCapKg,
         loadSourceWeek: ladder.loadSourceWeek, loadBlocked: ladder.loadBlocked,
@@ -2455,7 +2457,7 @@ const Workout = {
         name: LIFT_NAMES[ex.lift], type: ex.level, lift: ex.lift,
         planned,
         actual: { weight: null, setsCompleted: 0, completedSetIndices: [],
-          superMeta: ladder ? null : (ex.level === 'primary' ? this.initSuperMeta(wd.theme, scheme, w, wd.rpeCap) : null),
+          superMeta: ladder || wd.manualLoad ? null : (ex.level === 'primary' ? this.initSuperMeta(wd.theme, scheme, w, wd.rpeCap) : null),
           topSet: ladder ? null : this.initTopSet(wd, ex, config),
           ...(ladder ? { ladderSteps: ladder.actualSteps, kneePain: null, ladderStopped: false, ladderStopReason: null } : {}) }
       });
@@ -3082,14 +3084,15 @@ const App = {
     const cargaRealHtml = showSuper || showLadder ? '' : `
       <div class="exercise-input">
         <label>Carga real:</label>
-        <input type="number" class="weight-input ex-weight" data-index="${index}" value="${ex.actual.weight || ex.planned.weight}" step="2.5"> kg
+        <input type="number" class="weight-input ex-weight" data-index="${index}" value="${ex.actual.weight ?? ex.planned.weight ?? ''}" step="2.5"> kg
         <span class="bar-toggle-icon" id="icon-input-${index}" style="cursor:pointer;font-size:14px;margin-left:4px;">▼</span>
       </div>
       <div class="bar-breakdown" id="bb-input-${index}">
-        <div class="bar-breakdown-inner" id="bb-input-c-${index}">${Workout.formatBarBreakdown(ex.actual.weight || ex.planned.weight)}</div>
+        <div class="bar-breakdown-inner" id="bb-input-c-${index}">${Number.isFinite(ex.actual.weight ?? ex.planned.weight) ? Workout.formatBarBreakdown(ex.actual.weight ?? ex.planned.weight) : 'Informe a carga'}</div>
       </div>`;
     const schemeHtml = showLadder
       ? `<div class="exercise-scheme"><strong>Escadinha 5@RPE6 → 4@RPE7 → 3@RPE8</strong><br>Substitui 3×4; 12 reps totais, sem volume extra.</div>`
+      : ex.planned.loadInstruction ? `<div class="exercise-scheme"><strong>${ex.planned.sets}×${ex.planned.reps} · RPE 7–8</strong><br>${ex.planned.loadInstruction}</div>`
       : `<div class="exercise-scheme bar-toggle" data-breakdown="bb-scheme-${index}">
           ${ex.planned.sets}×${ex.planned.reps} @ ${ex.planned.percentage}% = <strong>${ex.planned.weight}kg</strong>
           <span class="bar-toggle-icon" id="icon-scheme-${index}">▼</span>
@@ -3961,13 +3964,13 @@ const App = {
           </div>`;
       }
       const wgt = Number.isFinite(a.weight) ? a.weight : p.weight;
-      const ok = a.setsCompleted >= p.sets && wgt >= p.weight;
+      const ok = a.setsCompleted >= p.sets && (p.loadInstruction ? Number.isFinite(a.weight) && a.weight > 0 : wgt >= p.weight);
       return `
         <div class="ws-row">
           <div class="ws-name">${ex.name}</div>
           <div class="ws-cmp">
-            <span class="ws-plan">plano ${p.sets}×${p.reps} @ ${fmt(p.weight)}kg</span>
-            <span class="ws-real ${ok ? 'ok' : 'low'}">${a.setsCompleted}×${p.reps} @ ${fmt(wgt)}kg ${ok ? '✓' : '⚠'}</span>
+            <span class="ws-plan">plano ${p.sets}×${p.reps} · ${p.loadInstruction ? 'carga ajustável, RPE 7–8' : `@ ${fmt(p.weight)}kg`}</span>
+            <span class="ws-real ${ok ? 'ok' : 'low'}">${a.setsCompleted}×${p.reps} · ${Number.isFinite(wgt) && wgt > 0 ? `${fmt(wgt)}kg` : 'carga não registrada'} ${ok ? '✓' : '⚠'}</span>
           </div>
         </div>`;
     }).join('');
