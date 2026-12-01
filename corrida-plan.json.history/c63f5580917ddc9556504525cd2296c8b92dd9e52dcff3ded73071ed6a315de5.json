@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "status": "pronto",
+  "natureza": "alvo_prescrito",
+  "semana_iso": "2026-W48",
+  "bloco_id": "B3-2026-11-09",
+  "semana_bloco": 3,
+  "fase": "base",
+  "approval": {
+    "state": "approved",
+    "reference": "Caio Telegram 24-25/11: 20 agacho, 25 terra, 30 longão, Z2",
+    "approved_at": "2026-11-25T00:07:26-03:00"
+  },
+  "source": {
+    "review_run_id": "LR4-2026-11-23-1000-aprovado",
+    "prep_sha256": "ce7fc6b1f2c487431b90a56c305553095c4720c958c13b62887736d9cc6c4a7a",
+    "proposal_sha256": "85a7be6bf436aa8757c5a8b8de87aa4cf0d06142d46226c8da429cd55a966494"
+  },
+  "faixa_volume_aprovada_min": null,
+  "sessoes": [
+    {
+      "dia_app": "D1",
+      "papel": "agachamento",
+      "min": 20,
+      "zona": "Z2",
+      "fc_cap": 150
+    },
+    {
+      "dia_app": "D2",
+      "papel": "terra",
+      "min": 25,
+      "zona": "Z2",
+      "fc_cap": 150
+    },
+    {
+      "dia_app": "D4",
+      "papel": "long_run",
+      "min": 30,
+      "zona": "Z2",
+      "fc_cap": 150
+    }
+  ],
+  "totais": {
+    "total_semanal_min": 75,
+    "total_z2_min": 75,
+    "total_z3_min": 0,
+    "total_intervalo_min": 0,
+    "agachamento_z2_min": 20,
+    "terra_z2_min": 25,
+    "long_run_z2_min": 30
+  },
+  "regra_long_run": "seguir_distribuicao_exata_da_review",
+  "long_minimo_min": 30,
+  "long_minimo_excecao": null,
+  "excecao_deload": {
+    "aplica": true,
+    "regra": "seguir_distribuicao_exata_da_review"
+  }
+}

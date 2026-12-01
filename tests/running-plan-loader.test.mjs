@@ -93,7 +93,7 @@ test('preserves approved flexible sessions, fractional minutes and segment zones
   assert.equal(day1.min, 31.5);
   const day2 = sandbox.__x.runTargetFor({ day: 2, run: 'quality' }, {}, 4, new Date(2026, 9, 21, 12));
   const rendered = sandbox.__x.renderRunSegmentsDetail(day2);
-  assert.match(rendered, /15 min Z3/);
+  assert.match(rendered, /15min Z3/);
   assert.match(rendered, /FC ≤ 165/);
   assert.doesNotMatch(rendered, /não passe de 162/);
 });

@@ -16,7 +16,7 @@ globalThis.localStorage = {
 const sandbox = {};
 new Function('globalThis', src.slice(0, cut > 0 ? cut : src.length) + ';globalThis.__x = {' +
   'BLOCO_DES694, WEEK_DATA, DAY_DEFS, EXECUTION_PROFILES, Workout, Storage, getDietWeekPlan, runLabel, formatHistoryExercise, ' +
-  'validateRunningPlanPayload, setApprovedRunningPlan, runTargetLabel};')(sandbox);
+  'validateRunningPlanPayload, setApprovedRunningPlan, runTargetLabel, renderRunSegmentsDetail, getRunTimerTargetSeconds};')(sandbox);
 const { BLOCO_DES694: B, WEEK_DATA, DAY_DEFS, EXECUTION_PROFILES: EP, Workout, Storage, getDietWeekPlan, runLabel } = sandbox.__x;
 
 let fail = 0;
@@ -95,6 +95,22 @@ for (let wk = 1; wk <= 6; wk++) {
   const res = validateRunningPlanPayload(plan);
   ok(res.ok, 'corrida-plan.json publicado é válido ' + JSON.stringify(res.errors));
   ok(plan.bloco_id === B.id, 'corrida-plan.json é do bloco vigente');
+  if (plan.semana_iso === '2026-W49') {
+    ok(setApprovedRunningPlan(plan), 'plano W49 aceito pelo consumidor');
+    const dia = new Date(2026, 11, 1, 12);
+    for (const [d, sec, strong, recovery] of [[1,1980,30,90], [2,2260,20,120], [4,2400,30,120]]) {
+      const target = Workout.generateWorkout({ ...cfg, currentWeek: 4 }, d, dia).running.target;
+      const seg = target.segments[1];
+      const detail = sandbox.__x.renderRunSegmentsDetail(target);
+      ok(Math.round(sandbox.__x.getRunTimerTargetSeconds(target)) === sec && seg.repeticoes === 14
+        && Math.round(seg.forte.min * 60) === strong && Math.round(seg.recuperacao.min * 60) === recovery
+        && seg.recuperacao.zona === 'leve_ou_descanso' && detail.includes('leve ou descanso')
+        && detail.includes(`${strong}s`), `W49 D${d}: timer e segmentos em segundos`);
+    }
+    const bad = structuredClone(plan);
+    bad.totais.total_recuperacao_leve_ou_descanso_min++;
+    ok(!validateRunningPlanPayload(bad).ok, 'W49 rejeita total de recuperação divergente');
+  }
   if (plan.semana_iso === '2026-W46') {
     ok(setApprovedRunningPlan(plan), 'plano W46 aceito pelo consumidor');
     const dia = new Date(2026, 10, 10, 12);

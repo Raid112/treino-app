@@ -540,11 +540,11 @@ if (planContractHelpersAvailable) {
   const w43D2Label = runLabel(DAY_DEFS[1], WEEK_DATA[4], 4, w43Date);
   ok(w43D2.running.target.min === 65.8 && w43D2.running.target.zone === 'intervalado'
      && w43D2.running.target.segments.length === 3
-     && w43D2Label === '65.8min intervalado · FC ≤ 162',
+     && w43D2Label === '65min 48s intervalado · FC ≤ 162',
      'card da home resume D2 (66 min, sem a estrutura; Caio 20/10)');
   const w43D2Detail = renderRunSegmentsDetail(w43D2.running.target);
-  ok(w43D2Detail.includes('15 min Z2') && w43D2Detail.includes('4× (3 min intervalo + 2 min Z2)')
-     && w43D2Detail.includes('30.8 min Z2'),
+  ok(w43D2Detail.includes('15min Z2') && w43D2Detail.includes('4× (3min intervalo + 2min Z2)')
+     && w43D2Detail.includes('30min 48s Z2'),
      'dentro do treino o D2 preserva a duração de cada trecho');
   ok(w43D2Detail.includes('FC ≤ 150') && w43D2Detail.includes('FC ≤ 162') && !w43D2Detail.includes('sem sprint'),
      'D2 mostra FC prescrita sem orientação esportiva inventada');

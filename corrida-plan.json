@@ -2,58 +2,124 @@
   "schema_version": 1,
   "status": "pronto",
   "natureza": "alvo_prescrito",
-  "semana_iso": "2026-W48",
+  "semana_iso": "2026-W49",
   "bloco_id": "B3-2026-11-09",
-  "semana_bloco": 3,
+  "semana_bloco": 4,
   "fase": "base",
   "approval": {
     "state": "approved",
-    "reference": "Caio Telegram 24-25/11: 20 agacho, 25 terra, 30 longão, Z2",
-    "approved_at": "2026-11-25T00:07:26-03:00"
+    "reference": "Caio, aprovação explícita na conversa operacional da review LR4-2026-11-30-1000",
+    "approved_at": "2026-12-01T20:47:19-03:00"
   },
   "source": {
-    "review_run_id": "LR4-2026-11-23-1000-aprovado",
-    "prep_sha256": "ce7fc6b1f2c487431b90a56c305553095c4720c958c13b62887736d9cc6c4a7a",
-    "proposal_sha256": "85a7be6bf436aa8757c5a8b8de87aa4cf0d06142d46226c8da429cd55a966494"
+    "review_run_id": "LR4-2026-11-30-1000",
+    "prep_sha256": "5f02c7015979c65792dfcf7a8d23517935220bd56f9e944c8c95d77e537ee463",
+    "proposal_sha256": "e0d95b0b7fb684d7f49720a5ee7ff14ef31d4713f975244ecac4656bae521f54"
   },
   "faixa_volume_aprovada_min": null,
   "sessoes": [
     {
       "dia_app": "D1",
       "papel": "agachamento",
-      "min": 20,
-      "zona": "Z2",
-      "fc_cap": 150
+      "zona": "intervalado",
+      "min": 33.0,
+      "fc_cap": 162,
+      "segmentos": [
+        {
+          "tipo": "continuo",
+          "min": 5,
+          "zona": "Z2",
+          "fc_cap": 150
+        },
+        {
+          "tipo": "intervalos",
+          "repeticoes": 14,
+          "forte": {
+            "min": 0.5,
+            "zona": "intervalo",
+            "fc_cap": 162
+          },
+          "recuperacao": {
+            "min": 1.5,
+            "zona": "leve_ou_descanso",
+            "fc_cap": 150
+          }
+        }
+      ]
     },
     {
       "dia_app": "D2",
       "papel": "terra",
-      "min": 25,
-      "zona": "Z2",
-      "fc_cap": 150
+      "zona": "intervalado",
+      "min": 37.666666666666664,
+      "fc_cap": 162,
+      "segmentos": [
+        {
+          "tipo": "continuo",
+          "min": 5,
+          "zona": "Z2",
+          "fc_cap": 150
+        },
+        {
+          "tipo": "intervalos",
+          "repeticoes": 14,
+          "forte": {
+            "min": 0.3333333333333333,
+            "zona": "intervalo",
+            "fc_cap": 162
+          },
+          "recuperacao": {
+            "min": 2.0,
+            "zona": "leve_ou_descanso",
+            "fc_cap": 150
+          }
+        }
+      ]
     },
     {
       "dia_app": "D4",
       "papel": "long_run",
-      "min": 30,
-      "zona": "Z2",
-      "fc_cap": 150
+      "zona": "intervalado",
+      "min": 40.0,
+      "fc_cap": 162,
+      "segmentos": [
+        {
+          "tipo": "continuo",
+          "min": 5,
+          "zona": "Z2",
+          "fc_cap": 150
+        },
+        {
+          "tipo": "intervalos",
+          "repeticoes": 14,
+          "forte": {
+            "min": 0.5,
+            "zona": "intervalo",
+            "fc_cap": 162
+          },
+          "recuperacao": {
+            "min": 2.0,
+            "zona": "leve_ou_descanso",
+            "fc_cap": 150
+          }
+        }
+      ]
     }
   ],
   "totais": {
-    "total_semanal_min": 75,
-    "total_z2_min": 75,
+    "total_semanal_min": 110.66666666666666,
+    "total_z2_min": 15,
     "total_z3_min": 0,
-    "total_intervalo_min": 0,
-    "agachamento_z2_min": 20,
-    "terra_z2_min": 25,
-    "long_run_z2_min": 30
+    "total_intervalo_min": 18.666666666666668,
+    "total_recuperacao_leve_ou_descanso_min": 77.0,
+    "agachamento_z2_min": 5,
+    "terra_z2_min": 5,
+    "long_run_z2_min": 5
   },
-  "regra_long_run": "seguir_distribuicao_exata_da_review",
+  "regra_long_run": "seguir_distribuicao_exata_aprovada",
   "long_minimo_min": 30,
   "long_minimo_excecao": null,
   "excecao_deload": {
-    "aplica": true,
-    "regra": "seguir_distribuicao_exata_da_review"
+    "aplica": false
   }
 }

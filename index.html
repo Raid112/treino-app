@@ -1454,15 +1454,25 @@ function runLabel(dayDef, wd, week, now = new Date()) {
     return `${target.zone} · FC ≤ ${target.fcCap} · duração pendente da review`;
   }
   const prefix = target.minEhPiso ? '≥' : '';
-  return `${prefix}${target.min}min ${target.zone} · FC ≤ ${target.fcCap}`;
+  return `${prefix}${formatRunMinutes(target.min)} ${target.zone} · FC ≤ ${target.fcCap}`;
+}
+
+function formatRunMinutes(value) {
+  const seconds = Math.round(Number(value) * 60);
+  const minutes = Math.floor(seconds / 60), remainder = seconds % 60;
+  return remainder ? `${minutes ? `${minutes}min ` : ''}${remainder}s` : `${minutes}min`;
+}
+
+function runZoneLabel(zone) {
+  return zone === 'leve_ou_descanso' ? 'leve ou descanso' : zone;
 }
 
 function formatRunSegmentsLabel(segments) {
   if (!Array.isArray(segments)) return '';
   return segments.map(segment => {
-    if (segment?.tipo === 'continuo') return `${segment.min} min ${segment.zona}`;
+    if (segment?.tipo === 'continuo') return `${formatRunMinutes(segment.min)} ${runZoneLabel(segment.zona)}`;
     if (segment?.tipo === 'intervalos') {
-      return `${segment.repeticoes}×(${segment.forte?.min} min ${segment.forte?.zona} / ${segment.recuperacao?.min} min ${segment.recuperacao?.zona})`;
+      return `${segment.repeticoes}×(${formatRunMinutes(segment.forte?.min)} ${runZoneLabel(segment.forte?.zona)} / ${formatRunMinutes(segment.recuperacao?.min)} ${runZoneLabel(segment.recuperacao?.zona)})`;
     }
     return '';
   }).filter(Boolean).join(' + ');
@@ -1481,8 +1491,8 @@ const PACE_GUIDE = {
 function renderRunSegmentsDetail(target) {
   if (!target || !Array.isArray(target.segments) || !target.segments.length) return '';
   const rows = target.segments.map(seg => {
-    if (seg.tipo === 'continuo') return `<li><strong>${seg.min} min ${seg.zona}</strong> · FC ≤ ${seg.fc_cap}</li>`;
-    if (seg.tipo === 'intervalos') return `<li><strong>${seg.repeticoes}× (${seg.forte.min} min ${seg.forte.zona} + ${seg.recuperacao.min} min ${seg.recuperacao.zona})</strong><div>Forte: FC ≤ ${seg.forte.fc_cap}</div><div>Recuperação: FC ≤ ${seg.recuperacao.fc_cap}</div></li>`;
+    if (seg.tipo === 'continuo') return `<li><strong>${formatRunMinutes(seg.min)} ${runZoneLabel(seg.zona)}</strong> · FC ≤ ${seg.fc_cap}</li>`;
+    if (seg.tipo === 'intervalos') return `<li><strong>${seg.repeticoes}× (${formatRunMinutes(seg.forte.min)} ${runZoneLabel(seg.forte.zona)} + ${formatRunMinutes(seg.recuperacao.min)} ${runZoneLabel(seg.recuperacao.zona)})</strong><div>Forte: FC ≤ ${seg.forte.fc_cap}</div><div>Recuperação: FC ≤ ${seg.recuperacao.fc_cap}</div></li>`;
     return '';
   }).join('');
   return `<ol class="run-segments">${rows}</ol>`;
@@ -1533,7 +1543,7 @@ function runTargetLabel(target) {
     if (target && target.tipo === 'longa') return 'Duração pendente da review';
     return 'Tempo registrado';
   }
-  return `${Number(target.min)} min`;
+  return formatRunMinutes(target.min);
 }
 
 function getRunTimerTargetSeconds(target) {
@@ -1586,7 +1596,7 @@ function getRunSummaryStatus(target, actualDuration) {
     ? duration >= Number(target.min)
     : is5kTest);
   return {
-    planLabel: hasTarget ? `plano ${target.min}min` : runTargetLabel(target),
+    planLabel: hasTarget ? `plano ${formatRunMinutes(target.min)}` : runTargetLabel(target),
     actualLabel: hasActualDuration
       ? `${duration}min${canVerifyCompletion ? (completed ? ' ✓' : ' ⚠') : ' · sem verificação'}`
       : `tempo não informado${canVerifyCompletion ? ' ⚠' : ''}`,
@@ -1678,7 +1688,7 @@ function validateRunningPlanPayload(plan) {
     } else {
       const segments = Array.isArray(session.segmentos) ? session.segmentos : [];
       let segmentTotal = 0, maxSegmentCap = 0, validSegments = segments.length > 0;
-      const zones = { Z2: 0, Z3: 0, intervalo: 0 };
+      const zones = { Z2: 0, Z3: 0, intervalo: 0, leve_ou_descanso: 0 };
       for (const [segmentIndex, segment] of segments.entries()) {
         if (!segment || typeof segment !== 'object') {
           errors.push(`${session.dia_app}: segmento ${segmentIndex + 1} inválido`);
@@ -1698,7 +1708,7 @@ function validateRunningPlanPayload(plan) {
           const work = segment.forte, recovery = segment.recuperacao;
           if (!Number.isInteger(segment.repeticoes) || segment.repeticoes < 1
               || !work || !recovery || !isFinitePositive(work.min) || !['Z2', 'Z3', 'intervalo'].includes(work.zona)
-              || !isFinitePositive(work.fc_cap) || !isFinitePositive(recovery.min) || !['Z2', 'Z3', 'intervalo'].includes(recovery.zona)
+              || !isFinitePositive(work.fc_cap) || !isFinitePositive(recovery.min) || !['Z2', 'Z3', 'intervalo', 'leve_ou_descanso'].includes(recovery.zona)
               || !isFinitePositive(recovery.fc_cap)) {
             errors.push(`${session.dia_app}: intervalos inválidos`);
             validSegments = false;
@@ -1731,10 +1741,12 @@ function validateRunningPlanPayload(plan) {
   const z2 = [...zoneMinutes.values()].reduce((sum, value) => sum + value.Z2, 0);
   const z3 = [...zoneMinutes.values()].reduce((sum, value) => sum + value.Z3, 0);
   const intervals = [...zoneMinutes.values()].reduce((sum, value) => sum + value.intervalo, 0);
+  const recovery = [...zoneMinutes.values()].reduce((sum, value) => sum + (value.leve_ou_descanso || 0), 0);
   const terraZ2 = zoneMinutes.get('D2')?.Z2 ?? 0;
   if (!closeEnough(totals.total_semanal_min, total)
       || !closeEnough(totals.total_z2_min, z2) || !closeEnough(totals.total_z3_min, z3)
       || !closeEnough(totals.total_intervalo_min, intervals)
+      || (recovery > 0 && !closeEnough(totals.total_recuperacao_leve_ou_descanso_min, recovery))
       || !closeEnough(totals.terra_z2_min, terraZ2)) {
     errors.push('totais semanal/Z2/Z3/intervalos/terra-Z2 não fecham com as sessões');
   }
