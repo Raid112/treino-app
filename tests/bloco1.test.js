@@ -93,7 +93,7 @@ const { BLOCO_DES694: B, WEEK_DATA, DAY_DEFS, EXECUTION_PROFILES: EP,
         recordForceLadderRpe,
         clampLoadToCap, Export } = sandbox.__x;
 ok(true, 'camada de dados avaliada');
-ok(/const saved = Storage\.getInProgress\(\);\s*if \(saved\) \{\s*if \(refreshInProgressRunTarget\(saved\)\) Storage\.saveInProgress\(saved\);/.test(src),
+ok(/const saved = Storage\.getInProgress\(\);\s*if \(saved\) \{\s*let updated = refreshInProgressRunTarget\(saved\);[\s\S]*?if \(updated\) Storage\.saveInProgress\(saved\);/.test(src),
    'boot migra e persiste alvos de corrida de treino salvo do bloco ativo');
 ok(/if \(shouldResumeRunTimer\(saved\.running\)\) this\.startRunTimer\(\)/.test(src),
    'boot retoma timer de corrida pela marca de início persistida');

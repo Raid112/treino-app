@@ -43,6 +43,10 @@ for (const [wk, [theme, ps, pr, pp, ss, sr, sp]] of Object.entries(esperado)) {
 ok(Object.values(WEEK_DATA).every(w => w.p.r > 1 && w.sec.r > 1), 'sem singles');
 
 const cfg = { oneRM: { squat: 150, bench: 110, deadlift: 200 }, oneRMHistory: [], currentWeek: 1, cycleId: `${B.id}:test` };
+for (const [lift, level, expected] of [['squat','primary',102.5], ['squat','secondary',92.5], ['bench','primary',75], ['bench','secondary',67.5], ['deadlift','primary',137.5], ['deadlift','secondary',122.5]]) {
+  ok(Workout.s4Load(cfg.oneRM[lift], level) === expected, `S4 ${lift} ${level}: ${expected}kg (S3 −5%, piso 2,5kg)`);
+}
+ok(Workout.s4Load(null, 'primary') === null && Workout.s4Load(0, 'secondary') === null, 'sem âncora válida não calcula zero');
 let erros = 0, maxEx = 0;
 for (let wk = 1; wk <= 6; wk++) for (let d = 1; d <= DAY_DEFS.length; d++) {
   try {
@@ -50,11 +54,11 @@ for (let wk = 1; wk <= 6; wk++) for (let d = 1; d <= DAY_DEFS.length; d++) {
     maxEx = Math.max(maxEx, w.exercises.length);
     for (const ex of w.exercises) {
       if (ex.actual.topSet) { console.error(`  top set em S${wk}D${d}`); erros++; }
-      if (wk === 4 ? ex.planned.weight !== null || !ex.planned.loadInstruction || ex.actual.superMeta !== null : !(ex.planned.weight > 0) || ex.planned.weight % 2.5 !== 0) { console.error(`  carga inválida S${wk}D${d}`); erros++; }
+      if (!(ex.planned.weight > 0) || ex.planned.weight % 2.5 !== 0 || (wk === 4 && (!ex.planned.loadInstruction || ex.actual.superMeta !== null))) { console.error(`  carga inválida S${wk}D${d}`); erros++; }
     }
   } catch (e) { console.error(`  S${wk}D${d}: ${e.message}`); erros++; }
 }
-ok(erros === 0, '36 combinações: S4 sem kg inventados; demais cargas em passos de 2,5 kg');
+ok(erros === 0, '36 combinações: cargas em passos de 2,5 kg');
 ok(maxEx === 2, 'no máximo 2 exercícios de barra por treino');
 
 for (const d of [1, 2, 3, 5]) {
@@ -63,7 +67,7 @@ for (const d of [1, 2, 3, 5]) {
   ok(JSON.stringify(s4.exercises.map(x => x.lift)) === JSON.stringify(s3.exercises.map(x => x.lift))
     && s4.exercises.every(x => x.planned.sets === 3 && x.planned.reps === 10
       && /RPE 7–8/.test(x.planned.loadInstruction) && /8 repetições/.test(x.planned.loadInstruction)
-      && /não souber/.test(x.planned.loadInstruction)), `S4 D${d}: mesmos exercícios da hipertrofia e 3×10 com instrução explícita`);
+      && /5%/.test(x.planned.loadInstruction) && x.planned.weight < s3.exercises.find(y => y.lift === x.lift).planned.weight), `S4 D${d}: mesmos exercícios, 3×10 e redução frente à S3`);
 }
 
 {
@@ -74,7 +78,7 @@ for (const d of [1, 2, 3, 5]) {
   const before = localStorage.getItem('wu_history');
   const s4 = Workout.generateWorkout({ ...cfg, currentWeek:4 }, 1);
   ok(localStorage.getItem('wu_history') === before, 'gerar S4 não altera histórico anterior');
-  ok(/carga não registrada/.test(formatHistoryExercise(s4.exercises[0])), 'histórico sem carga informa ausência em vez de nullkg');
+  ok(/carga não registrada/.test(formatHistoryExercise({name:'Teste',planned:{reps:10,weight:null},actual:{weight:null}})), 'histórico sem carga informa ausência em vez de nullkg');
 }
 const s1d1 = Workout.generateWorkout({ ...cfg, currentWeek: 1 }, 1, new Date(2026, 10, 9, 12));
 ok(s1d1.exercises[0].lift === 'squat' && s1d1.exercises[0].planned.sets === 4
