@@ -70,6 +70,31 @@ try {
       for (const weight of expected) assert.ok(text.includes(`${weight}kg`), `D${day}: ${text}`);
     });
   }
+  await scenario('anilhas-S4', async page => {
+    await page.click('#session-picker .session-card[data-day="1"]');
+    const card = page.locator('.exercise-card').first();
+    assert.match(await card.innerText(), /3\s*[x×]\s*10/i);
+    const planned = card.locator('#bb-scheme-0');
+    const actual = card.locator('#bb-input-0');
+    async function check(locator, b20, b10) {
+      assert.equal(await locator.isVisible(), true, 'detalhamento visível no card');
+      const text = await locator.innerText();
+      assert.match(text, b20);
+      assert.match(text, b10);
+    }
+    await check(planned, /B20\s*-\s*41,25\s*\+\s*41,25/, /B10\s*-\s*46,25\s*\+\s*46,25/);
+    await check(actual, /B20\s*-\s*41,25\s*\+\s*41,25/, /B10\s*-\s*46,25\s*\+\s*46,25/);
+    const input = card.locator('.ex-weight');
+    await input.fill('80'); await input.dispatchEvent('change');
+    await check(actual, /B20\s*-\s*30\s*\+\s*30/, /B10\s*-\s*35\s*\+\s*35/);
+    await input.fill('15'); await input.dispatchEvent('change');
+    await check(actual, /B20.*impossível/i, /B10\s*-\s*2,5\s*\+\s*2,5/);
+    await input.fill('20'); await input.dispatchEvent('change');
+    await check(actual, /B20\s*-\s*0\s*\+\s*0/, /B10\s*-\s*5\s*\+\s*5/);
+    await page.reload(); await page.waitForTimeout(800);
+    assert.equal(await page.locator('.ex-weight').first().inputValue(), '20');
+    await check(page.locator('#bb-input-0'), /B20\s*-\s*0\s*\+\s*0/, /B10\s*-\s*5\s*\+\s*5/);
+  });
   for (const [name, value] of [['vazio', null], ['carga', '80'], ['zero', '0']]) {
     await scenario(name, async page => {
       await page.click('#session-picker .session-card[data-day="1"]');

@@ -32,7 +32,7 @@ jobs:
         run: npm i --no-save --no-package-lock playwright@1.48.2 && npx playwright install --with-deps chromium
       - name: Navegador (todas as telas, S1-S6, cada sessão)
         run: SMOKE_SHOTS=telas node tests/smoke.browser.mjs
-      - name: Regressão S4 B3 (cargas e histórico)
+      - name: Gate S4 B3 (anilhas renderizadas, cargas e histórico)
         run: S4_SHOTS=telas node tests/s4-b3.browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()

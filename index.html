@@ -862,7 +862,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
   <div id="home" class="screen active">
     <div class="home-header">
       <h1>TREINO UNIFICADO</h1>
-      <div class="app-version">v39 · 01/12</div>
+      <div class="app-version">v40 · 01/12</div>
       <div class="week-nav">
         <button class="week-btn" id="btn-prev-week">&lt;</button>
         <span class="week-display">Semana <span id="current-week">1</span>/6</span>
@@ -2390,7 +2390,7 @@ const Workout = {
 
   calcBarBreakdown(totalWeight) {
     return [{name:'B20',weight:20},{name:'B10',weight:10}].map(bar => {
-      if (totalWeight <= bar.weight) return {name:bar.name, perSide:null};
+      if (totalWeight < bar.weight) return {name:bar.name, perSide:null};
       return {name:bar.name, perSide:(totalWeight - bar.weight) / 2};
     });
   },
@@ -2398,7 +2398,7 @@ const Workout = {
   formatBarBreakdown(totalWeight) {
     const fmt = v => String(v).replace('.', ',');
     return this.calcBarBreakdown(totalWeight).map(b =>
-      b.perSide === null ? `${b.name}: —` : `${b.name} - ${fmt(b.perSide)} + ${fmt(b.perSide)}`
+      b.perSide === null ? `${b.name}: impossível (carga menor que a barra)` : `${b.name} - ${fmt(b.perSide)} + ${fmt(b.perSide)}`
     ).join('<br>');
   },
 
@@ -3125,12 +3125,13 @@ const App = {
         <input type="number" class="weight-input ex-weight" data-index="${index}" value="${ex.actual.weightInputCleared ? '' : (ex.actual.weight ?? ex.planned.weight ?? '')}" step="2.5"> kg
         <span class="bar-toggle-icon" id="icon-input-${index}" style="cursor:pointer;font-size:14px;margin-left:4px;">▼</span>
       </div>
-      <div class="bar-breakdown" id="bb-input-${index}">
+      <div class="bar-breakdown${ex.planned.loadInstruction ? ' open' : ''}" id="bb-input-${index}">
         <div class="bar-breakdown-inner" id="bb-input-c-${index}">${!ex.actual.weightInputCleared && Number.isFinite(ex.actual.weight ?? ex.planned.weight) ? Workout.formatBarBreakdown(ex.actual.weight ?? ex.planned.weight) : 'Informe a carga'}</div>
       </div>`;
     const schemeHtml = showLadder
       ? `<div class="exercise-scheme"><strong>Escadinha 5@RPE6 → 4@RPE7 → 3@RPE8</strong><br>Substitui 3×4; 12 reps totais, sem volume extra.</div>`
-      : ex.planned.loadInstruction ? `<div class="exercise-scheme"><strong>${ex.planned.sets}×${ex.planned.reps} · ${Number.isFinite(ex.planned.weight) ? `${ex.planned.weight}kg` : 'carga a ajustar'} · RPE 7–8</strong><br>${ex.planned.loadInstruction}</div>`
+      : ex.planned.loadInstruction ? `<div class="exercise-scheme bar-toggle" data-breakdown="bb-scheme-${index}"><strong>${ex.planned.sets}×${ex.planned.reps} · ${Number.isFinite(ex.planned.weight) ? `${ex.planned.weight}kg` : 'carga a ajustar'} · RPE 7–8</strong><br>${ex.planned.loadInstruction} <span class="bar-toggle-icon" id="icon-scheme-${index}">▼</span></div>
+        <div class="bar-breakdown open" id="bb-scheme-${index}"><div class="bar-breakdown-inner">${bbHtml}</div></div>`
       : `<div class="exercise-scheme bar-toggle" data-breakdown="bb-scheme-${index}">
           ${ex.planned.sets}×${ex.planned.reps} @ ${ex.planned.percentage}% = <strong>${ex.planned.weight}kg</strong>
           <span class="bar-toggle-icon" id="icon-scheme-${index}">▼</span>
