@@ -4,6 +4,8 @@ import vm from 'node:vm';
 import test from 'node:test';
 
 const source = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+const currentCacheName = source.match(/const CACHE_NAME = '(treino-v[0-9]+)'/)[1];
+const currentCacheVersion = Number(currentCacheName.match(/[0-9]+$/)[0]);
 const planUrl = 'https://raid112.github.io/treino-app/corrida-plan.json';
 
 function loadWorker(fetchImpl, seed = []) {
@@ -18,7 +20,10 @@ function loadWorker(fetchImpl, seed = []) {
   const caches = {
     open: async () => cache,
     match: async request => cacheEntries.get(typeof request === 'string' ? request : request.url),
-    keys: async () => ['treino-v35', 'treino-v36', 'treino-v37', 'treino-v38', 'treino-v39', 'treino-v40'],
+    keys: async () => [
+      ...Array.from({ length: currentCacheVersion - 35 }, (_, index) => `treino-v${index + 35}`),
+      currentCacheName,
+    ],
     delete: async key => { deletedCaches.push(key); return true; },
   };
   const self = {
@@ -48,17 +53,20 @@ test('precache includes corrida-plan.json for first-install offline behavior', a
   assert.ok(worker.precacheAssets().includes('./corrida-plan.json'));
 });
 
-test('activation deletes stale caches and keeps current treino-v41', async () => {
+test('activation deletes stale caches and keeps the current cache', async () => {
   const worker = loadWorker(async () => new Response('{}'));
   let activationPromise;
   worker.listeners.get('activate')({ waitUntil: promise => { activationPromise = promise; } });
   await activationPromise;
-  assert.deepEqual(worker.deletedCaches.sort(), ['treino-v35', 'treino-v36', 'treino-v37', 'treino-v38', 'treino-v39', 'treino-v40']);
+  assert.deepEqual(
+    worker.deletedCaches.sort(),
+    Array.from({ length: currentCacheVersion - 35 }, (_, index) => `treino-v${index + 35}`),
+  );
 });
 
 test('visible app version matches the current service worker cache', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-  const cacheVersion = source.match(/const CACHE_NAME = 'treino-v(\d+)'/);
+  const cacheVersion = currentCacheName.match(/treino-v([0-9]+)/);
   const visibleVersion = html.match(/class="app-version">v(\d+)/);
   assert.ok(cacheVersion);
   assert.ok(visibleVersion);
