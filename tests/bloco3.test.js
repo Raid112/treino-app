@@ -16,7 +16,7 @@ globalThis.localStorage = {
 const sandbox = {};
 new Function('globalThis', src.slice(0, cut > 0 ? cut : src.length) + ';globalThis.__x = {' +
   'BLOCO_DES694, WEEK_DATA, DAY_DEFS, EXECUTION_PROFILES, Workout, Storage, getDietWeekPlan, runLabel, formatHistoryExercise, ' +
-  'validateRunningPlanPayload, setApprovedRunningPlan, runTargetFor, getRunPhaseAtElapsed, formatRunSeconds, runTargetLabel, renderRunSegmentsDetail, getRunTimerTargetSeconds, getSuperMetaRpeConfig, isObservedRpeValid, isRpeWithinTarget};')(sandbox);
+  'validateRunningPlanPayload, setApprovedRunningPlan, runTargetFor, getRunPhaseAtElapsed, formatRunSeconds, runTargetLabel, renderRunSegmentsDetail, getRunTimerTargetSeconds, getElapsedRunSeconds, getSuperMetaRpeConfig, isObservedRpeValid, isRpeWithinTarget};')(sandbox);
 const { BLOCO_DES694: B, WEEK_DATA, DAY_DEFS, EXECUTION_PROFILES: EP, Workout, Storage, getDietWeekPlan, runLabel } = sandbox.__x;
 
 let fail = 0;
@@ -234,6 +234,8 @@ for (let wk = 1; wk <= 6; wk++) {
     && phase(undatedPlan.opcoes[2], 2699).remainingSeconds === 1
     && phase(undatedPlan.opcoes[2], 2700).phase === 'concluido',
     'timer delimita aquecimento, tiros e recuperação final em segundos exatos');
+  ok(sandbox.__x.getElapsedRunSeconds(1000, 6000, 7) === 12,
+    'timer soma tempo acumulado após pausa ao tempo corrido desde retomada');
   const badUndated = structuredClone(undatedPlan);
   badUndated.opcoes[0].duracao_segundos--;
   ok(!validateRunningPlanPayload(badUndated).ok, 'W50 rejeita duração de opção que não fecha');

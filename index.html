@@ -1627,11 +1627,13 @@ function shouldResumeRunTimer(running, now = Date.now()) {
   return Number.isFinite(start) && start > 0 && Number.isFinite(now) && start <= now;
 }
 
-function getElapsedRunSeconds(startedAt, now = Date.now()) {
+function getElapsedRunSeconds(startedAt, now = Date.now(), accumulatedSeconds = 0) {
   const start = Number(startedAt);
-  return Number.isFinite(start) && start > 0 && Number.isFinite(now) && now >= start
+  const accumulated = Number.isFinite(accumulatedSeconds) && accumulatedSeconds > 0
+    ? Math.floor(accumulatedSeconds) : 0;
+  return accumulated + (Number.isFinite(start) && start > 0 && Number.isFinite(now) && now >= start
     ? Math.floor((now - start) / 1000)
-    : 0;
+    : 0);
 }
 
 function resolveRunDuration(input, existing = null, elapsedSeconds = null) {
@@ -2736,6 +2738,7 @@ const App = {
       this.restoreWorkoutState();
       this.showScreen('workout');
       if (shouldResumeRunTimer(saved.running)) this.startRunTimer();
+      else if (saved.running?.timerPaused === true) this.restorePausedRunTimer();
     } else {
       const last = Storage.getActiveScreen();
       if (last === 'history') this.showHistory();
@@ -3615,6 +3618,7 @@ const App = {
               </div>
             </div>
           </div>
+          <button class="btn btn-green" id="btn-pause-run" style="width:auto;padding:14px 32px;">PAUSAR</button>
           <button class="btn btn-green" id="btn-complete-run" style="width:auto;padding:14px 32px;">CORRIDA COMPLETA</button>
         </div>
       </div>
@@ -3649,6 +3653,10 @@ const App = {
     });
     div.querySelector('#btn-start-run').disabled = !!r.target.sessionOptions && !r.target.selectedOption;
     div.querySelector('#btn-start-run').addEventListener('click', () => this.startRunTimer());
+    div.querySelector('#btn-pause-run').addEventListener('click', () => {
+      if (this.currentWorkout?.running?.timerPaused === true) this.startRunTimer();
+      else this.pauseRunTimer();
+    });
     div.querySelector('#btn-complete-run').addEventListener('click', () => this.completeRun());
     ['run-actual-time','run-actual-hr','run-actual-pace'].forEach(id => {
       const el = div.querySelector('#'+id);
@@ -3837,22 +3845,28 @@ const App = {
     this.stopRunTimer();
     const now = Date.now();
     const storedStart = Number(w.running.timerStartedAt);
-    const resuming = Number.isFinite(storedStart) && storedStart > 0 && storedStart <= now;
+    const resuming = Number.isFinite(storedStart) && storedStart > 0 && storedStart <= now
+      && w.running.timerPaused !== true;
+    const wasPaused = w.running.timerPaused === true;
     if (!resuming) {
       w.running.timerStartedAt = now;
-      w.running.timerTargetNotified = false;
+      w.running.timerPaused = false;
+      if (!wasPaused) w.running.timerTargetNotified = false;
     }
+    const accumulated = Number(w.running.timerElapsedSeconds) || 0;
     this.runTimerTarget = getRunTimerTargetSeconds(w.running.target);
-    this.runTimerElapsed = getElapsedRunSeconds(w.running.timerStartedAt, now);
+    this.runTimerElapsed = getElapsedRunSeconds(w.running.timerStartedAt, now, accumulated);
     this.runTimerTargetNotified = w.running.timerTargetNotified === true;
     const startBtn = document.getElementById('btn-start-run');
     const display = document.getElementById('run-timer-display');
+    const pauseBtn = document.getElementById('btn-pause-run');
     if (startBtn) startBtn.style.display = 'none';
     if (display) display.style.display = '';
+    if (pauseBtn) pauseBtn.textContent = 'PAUSAR';
     this.updateRunTimerDisplay();
     this.persistWorkout();
     this.runTimerInterval = setInterval(() => {
-      this.runTimerElapsed = getElapsedRunSeconds(w.running.timerStartedAt);
+      this.runTimerElapsed = getElapsedRunSeconds(w.running.timerStartedAt, Date.now(), accumulated);
       this.updateRunTimerDisplay();
       if (this.runTimerTarget > 0 && !this.runTimerTargetNotified
           && isRunTargetReached(this.runTimerElapsed, this.runTimerTarget)) {
@@ -3867,6 +3881,36 @@ const App = {
     }, 1000);
   },
 
+  restorePausedRunTimer() {
+    const w = this.currentWorkout;
+    if (!w?.running || w.running.timerPaused !== true) return;
+    this.runTimerTarget = getRunTimerTargetSeconds(w.running.target);
+    this.runTimerElapsed = Math.max(0, Math.floor(Number(w.running.timerElapsedSeconds) || 0));
+    const startBtn = document.getElementById('btn-start-run');
+    const display = document.getElementById('run-timer-display');
+    const pauseBtn = document.getElementById('btn-pause-run');
+    if (startBtn) startBtn.style.display = 'none';
+    if (display) display.style.display = '';
+    if (pauseBtn) pauseBtn.textContent = 'RETOMAR';
+    this.updateRunTimerDisplay();
+  },
+
+  pauseRunTimer() {
+    const w = this.currentWorkout;
+    if (!w?.running || w.running.actual?.completed || w.running.timerPaused === true) return;
+    const now = Date.now();
+    w.running.timerElapsedSeconds = getElapsedRunSeconds(
+      w.running.timerStartedAt, now, Number(w.running.timerElapsedSeconds) || 0);
+    delete w.running.timerStartedAt;
+    w.running.timerPaused = true;
+    this.runTimerElapsed = w.running.timerElapsedSeconds;
+    this.stopRunTimer();
+    const pauseBtn = document.getElementById('btn-pause-run');
+    if (pauseBtn) pauseBtn.textContent = 'RETOMAR';
+    this.updateRunTimerDisplay();
+    this.persistWorkout();
+  },
+
   stopRunTimer() {
     if (this.runTimerInterval) clearInterval(this.runTimerInterval);
     this.runTimerInterval = null;
@@ -3879,7 +3923,7 @@ const App = {
     const phaseEl = document.getElementById('run-timer-phase');
     const phase = getRunPhaseAtElapsed(w?.running?.target?.selectedOption, this.runTimerElapsed);
     if (phaseEl && phase) phaseEl.textContent = phase.phase === 'concluido'
-      ? phase.label : `${phase.label} · faltam ${formatRunSeconds(phase.remainingSeconds)}`;
+      ? phase.label : `${phase.label}${w?.running?.timerPaused ? ' · PAUSADO' : ''} · faltam ${formatRunSeconds(phase.remainingSeconds)}`;
     const circle = document.getElementById('run-timer-circle');
     if (circle && this.runTimerTarget > 0) {
       const p = Math.min(this.runTimerElapsed / this.runTimerTarget, 1);
@@ -3894,8 +3938,8 @@ const App = {
     const running = this.currentWorkout && this.currentWorkout.running;
     if (!running) return;
     const elapsedSeconds = running.timerStartedAt
-      ? getElapsedRunSeconds(running.timerStartedAt)
-      : null;
+      ? getElapsedRunSeconds(running.timerStartedAt, Date.now(), Number(running.timerElapsedSeconds) || 0)
+      : Number.isFinite(Number(running.timerElapsedSeconds)) ? Number(running.timerElapsedSeconds) : null;
     const durMin = resolveRunDuration(
       document.getElementById('run-actual-time')?.value,
       running.actual.duration,
@@ -3903,6 +3947,8 @@ const App = {
     );
     this.stopRunTimer();
     delete running.timerStartedAt;
+    delete running.timerElapsedSeconds;
+    delete running.timerPaused;
     delete running.timerTargetNotified;
     running.actual.completed = hasRunDuration(durMin);
     running.actual.duration = durMin;
@@ -4028,19 +4074,22 @@ const App = {
       if (sm && !sm.blocked) ex.actual.weight = sm.weight;
     });
     if (w.running) {
-      const elapsedSeconds = w.running.timerStartedAt
-        ? getElapsedRunSeconds(w.running.timerStartedAt)
-        : null;
-      w.running.actual.duration = resolveRunDuration(
-        document.getElementById('run-actual-time')?.value,
-        w.running.actual.duration,
-        elapsedSeconds
-      );
+      const timerActive = shouldResumeRunTimer(w.running);
+      const timerPaused = w.running.timerPaused === true;
+      if (!timerActive && !timerPaused) {
+        w.running.actual.duration = resolveRunDuration(
+          document.getElementById('run-actual-time')?.value,
+          w.running.actual.duration,
+          w.running.timerStartedAt ? getElapsedRunSeconds(w.running.timerStartedAt) : null
+        );
+        w.running.actual.completed = hasRunDuration(w.running.actual.duration);
+        delete w.running.timerStartedAt;
+        delete w.running.timerTargetNotified;
+      } else {
+        w.running.actual.completed = false;
+      }
       w.running.actual.hr = parseFloat(document.getElementById('run-actual-hr')?.value) || null;
       w.running.actual.pace = document.getElementById('run-actual-pace')?.value || null;
-      w.running.actual.completed = hasRunDuration(w.running.actual.duration);
-      delete w.running.timerStartedAt;
-      delete w.running.timerTargetNotified;
     }
 
     // Finalizar = treino feito. Sem marcacao de series, assume execucao conforme o planejado
