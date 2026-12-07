@@ -864,7 +864,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
   <div id="home" class="screen active">
     <div class="home-header">
       <h1>TREINO UNIFICADO</h1>
-      <div class="app-version">v42 · 07/12</div>
+      <div class="app-version">v43 · 07/12</div>
       <div class="week-nav">
         <button class="week-btn" id="btn-prev-week">&lt;</button>
         <span class="week-display">Semana <span id="current-week">1</span>/6</span>
@@ -1475,6 +1475,7 @@ let APPROVED_RUNNING_PLAN = null;
 function runLabel(dayDef, wd, week, now = new Date()) {
   if (wd.specialRun === '5k_test' && dayDef.run === 'longa') return '5K TESTE';
   const target = runTargetFor(dayDef, wd, week, now);
+  if (target.sessionOptions) return 'Escolha A, B ou C no treino';
   if (target.min == null) {
     return `${target.zone} · FC ≤ ${target.fcCap} · duração pendente da review`;
   }
@@ -1514,6 +1515,13 @@ const PACE_GUIDE = {
 };
 
 function renderRunSegmentsDetail(target) {
+  if (Array.isArray(target?.sessionOptions)) {
+    const options = target.sessionOptions.map(option => `<option value="${option.id}" ${target.selectedOption?.id === option.id ? 'selected' : ''}>${option.id} · ${formatRunMinutes(option.duracao_segundos / 60)} · ${option.repeticoes}×(${option.forte_segundos}s forte / ${option.recuperacao_leve_segundos}s leve)</option>`).join('');
+    const chosen = target.selectedOption;
+    return `<label class="run-option-picker">Escolha a sessão para este treino (sem dia/slot predefinido)
+      <select id="run-option-select"><option value="">Escolher A, B ou C</option>${options}</select></label>
+      <div id="run-option-detail">${chosen ? `<ol class="run-segments"><li><strong>${chosen.aquecimento_segundos}s aquecimento leve</strong></li><li><strong>${chosen.repeticoes} repetições:</strong> ${chosen.forte_segundos}s forte controlado / ${chosen.recuperacao_leve_segundos}s recuperação leve (inclui recuperação após a última repetição)</li><li>Recuperação leve pode ser caminhada · sem sprint</li></ol>` : ''}</div>`;
+  }
   if (!target || !Array.isArray(target.segments) || !target.segments.length) return '';
   const rows = target.segments.map(seg => {
     if (seg.tipo === 'continuo') return `<li><strong>${formatRunMinutes(seg.min)} ${runZoneLabel(seg.zona)}</strong> · FC ≤ ${seg.fc_cap}</li>`;
@@ -1523,13 +1531,20 @@ function renderRunSegmentsDetail(target) {
   return `<ol class="run-segments">${rows}</ol>`;
 }
 
-function runTargetFor(dayDef, wd = null, week = null, now = new Date()) {
+function runTargetFor(dayDef, wd = null, week = null, now = new Date(), selectedOptionId = null) {
   const c = BLOCO_DES694.corrida;
   if (wd && wd.specialRun === '5k_test' && dayDef.run === 'longa' && !getApplicableRunningPlan(week, now)) {
     return { min: null, minEhPiso: false, zone: '5K Teste', fcCap: null,
              tipo: dayDef.run };
   }
   const approved = getApplicableRunningPlan(week, now);
+  if (approved?.schema_version === 2 && dayDef.run && approved.plan_mode === 'undated') {
+    const selected = approved.opcoes.find(option => option.id === selectedOptionId);
+    return { min: selected ? selected.duracao_segundos / 60 : null, minEhPiso: false,
+      zone: 'intervalado', fcCap: null, tipo: dayDef.run,
+      sessionOptions: approved.opcoes.map(option => ({ ...option })),
+      selectedOption: selected ? { ...selected } : null, source: 'review-aprovada-undated' };
+  }
   const planned = approved && approved.sessoes.find(session => session.dia_app === `D${dayDef.day}`);
   if (planned && dayDef.run) {
     return { min: planned.min, minEhPiso: false, zone: planned.zona,
@@ -1559,10 +1574,12 @@ function dayDisplayName(dayDef, week, now = new Date()) {
   if (!dayDef.run || !/Corrida Z3/.test(dayDef.name)) return dayDef.name;
   const wd = WEEK_DATA[week];
   const target = wd ? runTargetFor(dayDef, wd, week, now) : null;
-  return target && target.source === 'review-aprovada' ? dayDef.name.replace('Corrida Z3', `Corrida ${target.zone === 'intervalado' ? 'intervalada' : target.zone}`) : dayDef.name;
+  return target && (target.source === 'review-aprovada' || target.source === 'review-aprovada-undated') ? dayDef.name.replace('Corrida Z3', `Corrida ${target.zone === 'intervalado' ? 'intervalada' : target.zone}`) : dayDef.name;
 }
 
 function runTargetLabel(target) {
+  if (target?.sessionOptions && !target.selectedOption) return 'Escolha A, B ou C para este treino';
+  if (target?.selectedOption) return formatRunMinutes(target.selectedOption.duracao_segundos / 60);
   if (!target || target.min == null || !Number.isFinite(Number(target.min))) {
     if (target && target.zone === '5K Teste') return '5K · tempo livre';
     if (target && target.tipo === 'longa') return 'Duração pendente da review';
@@ -1571,7 +1588,29 @@ function runTargetLabel(target) {
   return formatRunMinutes(target.min);
 }
 
+function getRunPhaseAtElapsed(option, elapsedSeconds) {
+  if (!option || !Number.isInteger(elapsedSeconds) || elapsedSeconds < 0) return null;
+  if (elapsedSeconds < option.aquecimento_segundos) return { phase: 'aquecimento', repetition: 0,
+    remainingSeconds: option.aquecimento_segundos - elapsedSeconds, label: 'Aquecimento leve' };
+  let cursor = option.aquecimento_segundos;
+  for (let repetition = 1; repetition <= option.repeticoes; repetition++) {
+    if (elapsedSeconds < cursor + option.forte_segundos) return { phase: 'forte', repetition,
+      remainingSeconds: cursor + option.forte_segundos - elapsedSeconds, label: `Forte controlado · ${repetition}/${option.repeticoes}` };
+    cursor += option.forte_segundos;
+    if (elapsedSeconds < cursor + option.recuperacao_leve_segundos) return { phase: 'recuperacao', repetition,
+      remainingSeconds: cursor + option.recuperacao_leve_segundos - elapsedSeconds, label: `Recuperação leve · ${repetition}/${option.repeticoes}` };
+    cursor += option.recuperacao_leve_segundos;
+  }
+  return { phase: 'concluido', repetition: option.repeticoes, remainingSeconds: 0, label: 'Sessão concluída' };
+}
+
+function formatRunSeconds(seconds) {
+  const value = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, '0')}`;
+}
+
 function getRunTimerTargetSeconds(target) {
+  if (target?.selectedOption) return target.selectedOption.duracao_segundos;
   if (!target || target.min == null) return 0;
   const min = Number(target && target.min);
   return Number.isFinite(min) && min > 0 ? min * 60 : 0;
@@ -1670,7 +1709,8 @@ function closeEnough(a, b) {
 function validateRunningPlanPayload(plan) {
   const errors = [];
   if (!plan || typeof plan !== 'object' || Array.isArray(plan)) return { ok: false, errors: ['payload inválido'] };
-  if (plan.schema_version !== 1 || plan.status !== 'pronto' || plan.natureza !== 'alvo_prescrito') {
+  const undatedOptions = plan.schema_version === 2 && plan.plan_mode === 'undated' && Array.isArray(plan.opcoes);
+  if ((!undatedOptions && plan.schema_version !== 1) || plan.status !== 'pronto' || plan.natureza !== 'alvo_prescrito') {
     errors.push('schema/status/natureza inválidos');
   }
   if (!plan.approval || plan.approval.state !== 'approved'
@@ -1686,6 +1726,29 @@ function validateRunningPlanPayload(plan) {
   if (!plan.source || typeof plan.source.review_run_id !== 'string' || !plan.source.review_run_id
       || typeof plan.source.prep_sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(plan.source.prep_sha256)) {
     errors.push('proveniência da review inválida');
+  }
+  if (undatedOptions) {
+    const ids = new Set();
+    let summedSeconds = 0;
+    for (const option of plan.opcoes) {
+      if (!option || !['A', 'B', 'C'].includes(option.id) || ids.has(option.id)) {
+        errors.push('opções A/B/C ausentes, duplicadas ou inválidas');
+        continue;
+      }
+      ids.add(option.id);
+      if (!Number.isInteger(option.aquecimento_segundos) || option.aquecimento_segundos <= 0
+          || !Number.isInteger(option.repeticoes) || option.repeticoes <= 0
+          || option.forte_segundos !== 20 || !Number.isInteger(option.recuperacao_leve_segundos)
+          || option.recuperacao_leve_segundos <= 0
+          || option.duracao_segundos !== option.aquecimento_segundos + option.repeticoes * (option.forte_segundos + option.recuperacao_leve_segundos)
+          || option.esforco !== 'forte controlado; sem sprint' || option.recuperacao_pode_caminhar !== true) {
+        errors.push(`opção ${option.id}: estrutura em segundos inválida`);
+      } else summedSeconds += option.duracao_segundos;
+    }
+    if (ids.size !== 3 || !['A', 'B', 'C'].every(id => ids.has(id))) errors.push('o plano undated exige A, B e C');
+    if (plan.total_duracao_segundos !== summedSeconds || summedSeconds !== 7920) errors.push('total das opções não fecha em 7.920 segundos');
+    if (plan.session_selection !== 'user_choice_per_workout' || plan.dates != null || plan.slots != null) errors.push('plano deve deixar escolha ao usuário, sem datas ou slots');
+    return { ok: errors.length === 0, errors };
   }
   const sessions = Array.isArray(plan.sessoes) ? plan.sessoes : [];
   const expected = { D1: 'agachamento', D2: 'terra', D4: 'long_run' };
@@ -1900,8 +1963,8 @@ function refreshInProgressRunTarget(workout) {
   const wd = WEEK_DATA[Number(workout.week)];
   if (!dayDef || !dayDef.run || !wd) return false;
 
-  const target = runTargetFor(dayDef, wd, workout.week);
   const previous = workout.running.target || {};
+  const target = runTargetFor(dayDef, wd, workout.week, new Date(), previous.selectedOption?.id || null);
   const changed = ['min', 'minEhPiso', 'zone', 'fcCap', 'tipo']
     .some(key => previous[key] !== target[key])
     || JSON.stringify(previous.segments || []) !== JSON.stringify(target.segments || [])
@@ -3516,8 +3579,9 @@ const App = {
     const r = w.running;
     const dayDef = DAY_DEFS[w.dayNum - 1];
     const runCtx = dayDef.runCtx || 'solo';
-    const zi = r.target.source === 'review-aprovada' ? { fc: `FC ≤ ${r.target.fcCap} bpm` } : ZONE_INFO[r.target.zone];
-    const cad = r.target.source === 'review-aprovada' ? null : CADENCE_TARGETS[runCtx];
+    const undatedPlan = r.target.source === 'review-aprovada-undated';
+    const zi = undatedPlan ? null : (r.target.source === 'review-aprovada' ? { fc: `FC ≤ ${r.target.fcCap} bpm` } : ZONE_INFO[r.target.zone]);
+    const cad = undatedPlan || r.target.source === 'review-aprovada' ? null : CADENCE_TARGETS[runCtx];
     const div = document.createElement('div');
     div.className = 'running-card';
     div.id = 'running-card';
@@ -3547,6 +3611,7 @@ const App = {
             <div class="timer-circle run-timer-circle" id="run-timer-circle" style="--progress:0">
               <div class="timer-circle-inner">
                 <div class="run-timer-val" id="run-timer-value">0:00</div>
+                <div id="run-timer-phase" aria-live="polite"></div>
               </div>
             </div>
           </div>
@@ -3569,6 +3634,20 @@ const App = {
       </div>`;
     container.appendChild(div);
 
+    const optionSelect = div.querySelector('#run-option-select');
+    if (optionSelect) optionSelect.addEventListener('change', event => {
+      const option = r.target.sessionOptions.find(item => item.id === event.target.value);
+      if (!option) return;
+      r.target = { ...r.target, selectedOption: option, min: option.duracao_segundos / 60 };
+      const label = div.querySelector('.running-card-target');
+      if (label) label.textContent = runTargetLabel(r.target);
+      const detail = div.querySelector('#run-option-detail');
+      if (detail) detail.innerHTML = renderRunSegmentsDetail(r.target).match(/<div id="run-option-detail">([\s\S]*)<\/div>$/)?.[1] || '';
+      const start = div.querySelector('#btn-start-run');
+      if (start) start.disabled = false;
+      this.persistWorkout();
+    });
+    div.querySelector('#btn-start-run').disabled = !!r.target.sessionOptions && !r.target.selectedOption;
     div.querySelector('#btn-start-run').addEventListener('click', () => this.startRunTimer());
     div.querySelector('#btn-complete-run').addEventListener('click', () => this.completeRun());
     ['run-actual-time','run-actual-hr','run-actual-pace'].forEach(id => {
@@ -3753,7 +3832,8 @@ const App = {
   // Run timer (count-up, driven by persisted wall-clock start to survive throttling/reload)
   startRunTimer() {
     const w = this.currentWorkout;
-    if (!w || !w.running || w.running.actual?.completed) return;
+    if (!w || !w.running || w.running.actual?.completed
+        || (w.running.target.sessionOptions && !w.running.target.selectedOption)) return;
     this.stopRunTimer();
     const now = Date.now();
     const storedStart = Number(w.running.timerStartedAt);
@@ -3793,10 +3873,13 @@ const App = {
   },
 
   updateRunTimerDisplay() {
-    const m = Math.floor(this.runTimerElapsed / 60);
-    const s = this.runTimerElapsed % 60;
     const el = document.getElementById('run-timer-value');
-    if (el) el.textContent = `${m}:${s.toString().padStart(2,'0')}`;
+    if (el) el.textContent = formatRunSeconds(this.runTimerElapsed);
+    const w = this.currentWorkout;
+    const phaseEl = document.getElementById('run-timer-phase');
+    const phase = getRunPhaseAtElapsed(w?.running?.target?.selectedOption, this.runTimerElapsed);
+    if (phaseEl && phase) phaseEl.textContent = phase.phase === 'concluido'
+      ? phase.label : `${phase.label} · faltam ${formatRunSeconds(phase.remainingSeconds)}`;
     const circle = document.getElementById('run-timer-circle');
     if (circle && this.runTimerTarget > 0) {
       const p = Math.min(this.runTimerElapsed / this.runTimerTarget, 1);

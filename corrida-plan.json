@@ -1,125 +1,56 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "status": "pronto",
   "natureza": "alvo_prescrito",
-  "semana_iso": "2026-W49",
+  "semana_iso": "2026-W50",
   "bloco_id": "B3-2026-11-09",
-  "semana_bloco": 4,
+  "semana_bloco": 5,
   "fase": "base",
+  "plan_mode": "undated",
+  "session_selection": "user_choice_per_workout",
+  "dates": null,
+  "slots": null,
   "approval": {
     "state": "approved",
-    "reference": "Caio, aprovação explícita na conversa operacional da review LR4-2026-11-30-1000",
-    "approved_at": "2026-12-01T20:47:19-03:00"
+    "reference": "FB-2026-12-07-6; Caio aprovou: Boa fechamos publica",
+    "approved_at": "2026-12-07T19:02:40-03:00"
   },
   "source": {
-    "review_run_id": "LR4-2026-11-30-1000",
-    "prep_sha256": "5f02c7015979c65792dfcf7a8d23517935220bd56f9e944c8c95d77e537ee463",
-    "proposal_sha256": "e0d95b0b7fb684d7f49720a5ee7ff14ef31d4713f975244ecac4656bae521f54"
+    "review_run_id": "LR4-2026-12-07-1000",
+    "prep_sha256": "64348f939b811655ddcc99310dd69a040eb4d2e92185ccb80ee057aaaa2b05f3",
+    "proposal_sha256": "2eec0aafc93b3f166906b817674bb44b147329fc05e2fc2df050f5e3e98049af"
   },
-  "faixa_volume_aprovada_min": null,
-  "sessoes": [
+  "opcoes": [
     {
-      "dia_app": "D1",
-      "papel": "agachamento",
-      "zona": "intervalado",
-      "min": 33.0,
-      "fc_cap": 162,
-      "segmentos": [
-        {
-          "tipo": "continuo",
-          "min": 5,
-          "zona": "Z2",
-          "fc_cap": 150
-        },
-        {
-          "tipo": "intervalos",
-          "repeticoes": 14,
-          "forte": {
-            "min": 0.5,
-            "zona": "intervalo",
-            "fc_cap": 162
-          },
-          "recuperacao": {
-            "min": 1.5,
-            "zona": "leve_ou_descanso",
-            "fc_cap": 150
-          }
-        }
-      ]
+      "id": "A",
+      "duracao_segundos": 2540,
+      "aquecimento_segundos": 300,
+      "repeticoes": 16,
+      "forte_segundos": 20,
+      "recuperacao_leve_segundos": 120,
+      "esforco": "forte controlado; sem sprint",
+      "recuperacao_pode_caminhar": true
     },
     {
-      "dia_app": "D2",
-      "papel": "terra",
-      "zona": "intervalado",
-      "min": 37.666666666666664,
-      "fc_cap": 162,
-      "segmentos": [
-        {
-          "tipo": "continuo",
-          "min": 5,
-          "zona": "Z2",
-          "fc_cap": 150
-        },
-        {
-          "tipo": "intervalos",
-          "repeticoes": 14,
-          "forte": {
-            "min": 0.3333333333333333,
-            "zona": "intervalo",
-            "fc_cap": 162
-          },
-          "recuperacao": {
-            "min": 2.0,
-            "zona": "leve_ou_descanso",
-            "fc_cap": 150
-          }
-        }
-      ]
+      "id": "B",
+      "duracao_segundos": 2680,
+      "aquecimento_segundos": 300,
+      "repeticoes": 17,
+      "forte_segundos": 20,
+      "recuperacao_leve_segundos": 120,
+      "esforco": "forte controlado; sem sprint",
+      "recuperacao_pode_caminhar": true
     },
     {
-      "dia_app": "D4",
-      "papel": "long_run",
-      "zona": "intervalado",
-      "min": 40.0,
-      "fc_cap": 162,
-      "segmentos": [
-        {
-          "tipo": "continuo",
-          "min": 5,
-          "zona": "Z2",
-          "fc_cap": 150
-        },
-        {
-          "tipo": "intervalos",
-          "repeticoes": 14,
-          "forte": {
-            "min": 0.5,
-            "zona": "intervalo",
-            "fc_cap": 162
-          },
-          "recuperacao": {
-            "min": 2.0,
-            "zona": "leve_ou_descanso",
-            "fc_cap": 150
-          }
-        }
-      ]
+      "id": "C",
+      "duracao_segundos": 2700,
+      "aquecimento_segundos": 300,
+      "repeticoes": 20,
+      "forte_segundos": 20,
+      "recuperacao_leve_segundos": 100,
+      "esforco": "forte controlado; sem sprint",
+      "recuperacao_pode_caminhar": true
     }
   ],
-  "totais": {
-    "total_semanal_min": 110.66666666666666,
-    "total_z2_min": 15,
-    "total_z3_min": 0,
-    "total_intervalo_min": 18.666666666666668,
-    "total_recuperacao_leve_ou_descanso_min": 77.0,
-    "agachamento_z2_min": 5,
-    "terra_z2_min": 5,
-    "long_run_z2_min": 5
-  },
-  "regra_long_run": "seguir_distribuicao_exata_aprovada",
-  "long_minimo_min": 30,
-  "long_minimo_excecao": null,
-  "excecao_deload": {
-    "aplica": false
-  }
+  "total_duracao_segundos": 7920
 }

@@ -16,7 +16,7 @@ globalThis.localStorage = {
 const sandbox = {};
 new Function('globalThis', src.slice(0, cut > 0 ? cut : src.length) + ';globalThis.__x = {' +
   'BLOCO_DES694, WEEK_DATA, DAY_DEFS, EXECUTION_PROFILES, Workout, Storage, getDietWeekPlan, runLabel, formatHistoryExercise, ' +
-  'validateRunningPlanPayload, setApprovedRunningPlan, runTargetLabel, renderRunSegmentsDetail, getRunTimerTargetSeconds, getSuperMetaRpeConfig, isObservedRpeValid, isRpeWithinTarget};')(sandbox);
+  'validateRunningPlanPayload, setApprovedRunningPlan, runTargetFor, getRunPhaseAtElapsed, formatRunSeconds, runTargetLabel, renderRunSegmentsDetail, getRunTimerTargetSeconds, getSuperMetaRpeConfig, isObservedRpeValid, isRpeWithinTarget};')(sandbox);
 const { BLOCO_DES694: B, WEEK_DATA, DAY_DEFS, EXECUTION_PROFILES: EP, Workout, Storage, getDietWeekPlan, runLabel } = sandbox.__x;
 
 let fail = 0;
@@ -173,7 +173,10 @@ for (let wk = 1; wk <= 6; wk++) {
     setApprovedRunningPlan(null);
   }
   // Distribuição aprovada W47, com slots ilustrativos (não são agenda aprovada).
-  const twoIntervals = JSON.parse(JSON.stringify(plan));
+  const legacyPlan = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'corrida-plan-w43.json'), 'utf8'));
+  const twoIntervals = JSON.parse(JSON.stringify(legacyPlan));
+  // Reuse the legacy schema fixture, but bind this test case to the current app block.
+  twoIntervals.bloco_id = B.id;
   twoIntervals.semana_iso = '2026-W47';
   twoIntervals.semana_bloco = 2;
   twoIntervals.faixa_volume_aprovada_min = [145, 145];
@@ -196,9 +199,47 @@ for (let wk = 1; wk <= 6; wk++) {
   const badTotal = structuredClone(twoIntervals);
   badTotal.totais.agachamento_z2_min = 0;
   ok(!validateRunningPlanPayload(badTotal).ok, 'Z2 parcial incorreto continua recusado');
-  const d1z2Longo = JSON.parse(JSON.stringify(plan));
+  const d1z2Longo = JSON.parse(JSON.stringify(legacyPlan));
   d1z2Longo.sessoes[0] = { ...d1z2Longo.sessoes[0], zona: 'Z2', fc_cap: 150, min: 45 };
   ok(!validateRunningPlanPayload(d1z2Longo).ok, 'D1 em Z2 fora de 30 min continua recusado');
+}
+
+{
+  const { validateRunningPlanPayload, setApprovedRunningPlan } = sandbox.__x;
+  const undatedPlan = {
+    schema_version: 2, status: 'pronto', natureza: 'alvo_prescrito', semana_iso: '2026-W50',
+    bloco_id: B.id, semana_bloco: 5, fase: 'base', plan_mode: 'undated',
+    session_selection: 'user_choice_per_workout', dates: null, slots: null,
+    approval: { state: 'approved', reference: 'FB-2026-12-07-6', approved_at: '2026-12-07T19:02:40-03:00' },
+    source: { review_run_id: 'LR4-2026-12-07-1000', prep_sha256: 'a'.repeat(64) },
+    opcoes: [
+      { id: 'A', duracao_segundos: 2540, aquecimento_segundos: 300, repeticoes: 16, forte_segundos: 20, recuperacao_leve_segundos: 120, esforco: 'forte controlado; sem sprint', recuperacao_pode_caminhar: true },
+      { id: 'B', duracao_segundos: 2680, aquecimento_segundos: 300, repeticoes: 17, forte_segundos: 20, recuperacao_leve_segundos: 120, esforco: 'forte controlado; sem sprint', recuperacao_pode_caminhar: true },
+      { id: 'C', duracao_segundos: 2700, aquecimento_segundos: 300, repeticoes: 20, forte_segundos: 20, recuperacao_leve_segundos: 100, esforco: 'forte controlado; sem sprint', recuperacao_pode_caminhar: true }
+    ], total_duracao_segundos: 7920
+  };
+  ok(validateRunningPlanPayload(undatedPlan).ok, 'W50 schema v2 aceita A/B/C com escolha neutra e sem datas/slots');
+  ok(setApprovedRunningPlan(undatedPlan), 'W50 undated aprovado chega ao consumer');
+  const w50Date = new Date(2026, 11, 8, 12);
+  for (const [day, id, duration] of [[1, 'A', 2540], [2, 'B', 2680], [4, 'C', 2700]]) {
+    const target = sandbox.__x.runTargetFor(DAY_DEFS[day - 1], WEEK_DATA[5], 5, w50Date, id);
+    ok(target.selectedOption.id === id && sandbox.__x.getRunTimerTargetSeconds(target) === duration,
+      `W50 qualquer dia permite escolha manual ${id} em segundos exatos`);
+  }
+  const phase = sandbox.__x.getRunPhaseAtElapsed;
+  ok(phase(undatedPlan.opcoes[2], 299).phase === 'aquecimento'
+    && phase(undatedPlan.opcoes[2], 300).phase === 'forte'
+    && phase(undatedPlan.opcoes[2], 320).phase === 'recuperacao'
+    && phase(undatedPlan.opcoes[2], 2600).phase === 'recuperacao'
+    && phase(undatedPlan.opcoes[2], 2699).remainingSeconds === 1
+    && phase(undatedPlan.opcoes[2], 2700).phase === 'concluido',
+    'timer delimita aquecimento, tiros e recuperação final em segundos exatos');
+  const badUndated = structuredClone(undatedPlan);
+  badUndated.opcoes[0].duracao_segundos--;
+  ok(!validateRunningPlanPayload(badUndated).ok, 'W50 rejeita duração de opção que não fecha');
+  ok(sandbox.__x.renderRunSegmentsDetail(sandbox.__x.runTargetFor(DAY_DEFS[0], WEEK_DATA[5], 5, w50Date)).includes('Escolher A, B ou C'),
+    'UI oferece A/B/C sem vincular a dia ou slot');
+  setApprovedRunningPlan(null);
 }
 
 // Config que veio do B2 (celular do Caio) reinicia na S1 do B3 sem perder 1RM.
