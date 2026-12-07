@@ -29,7 +29,7 @@ ok(Object.keys(WEEK_DATA).length === 6, 'WEEK_DATA tem 6 semanas');
 const esperado = {
   1: ['Hipertrofia', 4, 8, 70, 3, 8, 62.5], 2: ['Forca', 4, 5, 80, 3, 5, 72.5],
   3: ['Hipertrofia', 4, 8, 72.5, 3, 8, 65], 4: ['Hipertrofia', 3, 10, null, 3, 10, null],
-  5: ['Hipertrofia', 3, 8, 75, 2, 8, 65],   6: ['Forca', 3, 3, 87.5, 2, 5, 72.5]
+  5: ['Hipertrofia', 3, 12, 75, 2, 12, 65],   6: ['Forca', 3, 3, 87.5, 2, 5, 72.5]
 };
 for (const [wk, [theme, ps, pr, pp, ss, sr, sp]] of Object.entries(esperado)) {
   const w = WEEK_DATA[wk];
@@ -40,6 +40,15 @@ for (const [wk, [theme, ps, pr, pp, ss, sr, sp]] of Object.entries(esperado)) {
      `S${wk} sem top set, escadinha, deload ou teste 5K`);
   ok(!!EP[w.theme], `S${wk}: tema ${w.theme} existe em EXECUTION_PROFILES`);
 }
+const s5Pair = Workout.generateWorkout({ oneRM:{squat:150, bench:110, deadlift:200}, oneRMHistory:[], currentWeek:5, cycleId:`${B.id}:s5-contract` }, 3);
+const s5Primary = s5Pair.exercises.find(ex => ex.type === 'primary');
+const s5Secondary = s5Pair.exercises.find(ex => ex.type === 'secondary');
+ok(s5Primary?.planned.sets === 3 && s5Primary.planned.reps === 12
+  && s5Secondary?.planned.sets === 2 && s5Secondary.planned.reps === 12,
+  'S5 gerado mantém principal 3×12 e secundário 2×12');
+ok(s5Primary.planned.weight === Workout.calcWeight(110, 75)
+  && s5Secondary.planned.weight === Workout.calcWeight(150, 65),
+  'S5 mantém percentuais de carga propostos; nenhuma carga nova foi calculada');
 ok(Object.values(WEEK_DATA).every(w => w.p.r > 1 && w.sec.r > 1), 'sem singles');
 
 const cfg = { oneRM: { squat: 150, bench: 110, deadlift: 200 }, oneRMHistory: [], currentWeek: 1, cycleId: `${B.id}:test` };

@@ -48,12 +48,12 @@ test('precache includes corrida-plan.json for first-install offline behavior', a
   assert.ok(worker.precacheAssets().includes('./corrida-plan.json'));
 });
 
-test('activation deletes stale caches and keeps current treino-v40', async () => {
+test('activation deletes stale caches and keeps current treino-v41', async () => {
   const worker = loadWorker(async () => new Response('{}'));
   let activationPromise;
   worker.listeners.get('activate')({ waitUntil: promise => { activationPromise = promise; } });
   await activationPromise;
-  assert.deepEqual(worker.deletedCaches.sort(), ['treino-v35', 'treino-v36', 'treino-v37', 'treino-v38', 'treino-v39']);
+  assert.deepEqual(worker.deletedCaches.sort(), ['treino-v35', 'treino-v36', 'treino-v37', 'treino-v38', 'treino-v39', 'treino-v40']);
 });
 
 test('visible app version matches the current service worker cache', async () => {

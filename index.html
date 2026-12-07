@@ -862,7 +862,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
   <div id="home" class="screen active">
     <div class="home-header">
       <h1>TREINO UNIFICADO</h1>
-      <div class="app-version">v40 · 01/12</div>
+      <div class="app-version">v41 · 07/12</div>
       <div class="week-nav">
         <button class="week-btn" id="btn-prev-week">&lt;</button>
         <span class="week-display">Semana <span id="current-week">1</span>/6</span>
@@ -991,7 +991,8 @@ const BLOCO_DES694 = {
 };
 
 // Forca do bloco 3 (decisao do Caio em 09/11/2026); S4 alterada para 3×10
-// com carga de partida derivada da prescrição S3. As outras semanas mantem seus esquemas originais.
+// com carga de partida derivada da prescrição S3. FB-2026-12-07-1 altera só as
+// reps S5: principal 3×12 e secundário 2×12, mantendo percentuais e demais regras.
 // Sem top set, sem deload fixo e sem teste 5K na S6 (teste suspenso desde
 // 26/10). Os % sao a carga de partida; a recalibragem corrige pelo levantado.
 // Temas reusam chaves existentes de EXECUTION_PROFILES de proposito.
@@ -1001,7 +1002,7 @@ const WEEK_DATA = {
   3: { theme:'Hipertrofia', block:'Hipertrofia (cut)', bn:1, p:{s:4,r:8,pct:72.5}, sec:{s:3,r:8,pct:65} },
   4: { theme:'Hipertrofia', block:'Hipertrofia (cut)', bn:1, p:{s:3,r:10,pct:null}, sec:{s:3,r:10,pct:null}, manualLoad:true,
        nota:'3×10 a RPE 7–8: partida = prescrição S3 de 8 repetições calculada com o 1RM atual, reduzida em 5% e arredondada para baixo em passos de 2,5 kg. Ajuste pelo esforço; não é carga histórica realizada.' },
-  5: { theme:'Hipertrofia', block:'Hipertrofia (cut)', bn:1, p:{s:3,r:8,pct:75},   sec:{s:2,r:8,pct:65} },
+  5: { theme:'Hipertrofia', block:'Hipertrofia (cut)', bn:1, p:{s:3,r:12,pct:75}, sec:{s:2,r:12,pct:65} },
   6: { theme:'Forca',       block:'Força (cut)',       bn:1, p:{s:3,r:3,pct:87.5}, sec:{s:2,r:5,pct:72.5} }
 };
 
