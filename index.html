@@ -767,6 +767,8 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .sm-locked { font-size: 11px; color: var(--text-muted); margin-bottom: 10px; }
 .sm-locked strong { color: var(--text-primary); }
 .sm-rpe { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+.sm-rpe-input { width: 90px; padding: 8px 10px; background: rgba(255,255,255,0.04); border: 1px solid var(--glass-border); border-radius: 8px; color: var(--text-primary); font: inherit; }
+.sm-rpe-warning { padding: 8px 10px; border-left: 2px solid var(--neon-amber); color: var(--neon-amber); background: rgba(255,206,84,0.08); font-size: 12px; line-height: 1.4; }
 .sm-rpe-btn {
   background: rgba(255,255,255,0.03); border: 1px solid var(--glass-border);
   border-radius: 50%; width: 38px; height: 38px; color: var(--text-muted);
@@ -992,7 +994,8 @@ const BLOCO_DES694 = {
 
 // Força do B3. FB-2026-12-07-1 definiu S5 3×12 / 2×12; FB-2026-12-07-4
 // substitui os percentuais da proposta de 8 reps por kg aprovados nos principais
-// e RPE alvo 8–9. Secundários mantêm 2×12 sem kg presumido: não houve aprovação.
+// e RPE alvo 8–9. S5 B3 aprovou secundários 2×12: agacho 90, supino 72,5,
+// terra 127,5 kg. Ajuste normal pelo esforço; isso não presume execução histórica.
 // Sem top set, sem deload fixo e sem teste 5K na S6 (suspenso desde 26/10).
 // Temas reusam chaves existentes de EXECUTION_PROFILES de propósito.
 const WEEK_DATA = {
@@ -1004,7 +1007,8 @@ const WEEK_DATA = {
   5: { theme:'Hipertrofia', block:'Hipertrofia (cut)', bn:1, rpeCap:9, rpeMin:8, rpeRange:'8–9',
        p:{s:3,r:12,pct:null,weightsByLift:{bench:72.5,squat:100,deadlift:142.5},
           loadNote:'Carga aprovada para o principal; ajuste normal permitido sem obrigação de falha.'},
-       sec:{s:2,r:12,pct:null,loadNote:'Carga em kg do secundário não foi aprovada; escolha/ajuste a carga antes de iniciar.'} },
+       sec:{s:2,r:12,pct:null,weightsByLift:{squat:90,bench:72.5,deadlift:127.5},
+          loadNote:'Carga aprovada para S5; ajuste normal permitido pela técnica e esforço antes ou durante o treino. Não é registro de carga já executada.'} },
   6: { theme:'Forca',       block:'Força (cut)',       bn:1, p:{s:3,r:3,pct:87.5}, sec:{s:2,r:5,pct:72.5} }
 };
 
@@ -1282,10 +1286,18 @@ function isRpeWithinCap(rpe, cap) {
     && value >= 0 && value <= ceiling;
 }
 
-function isRpeWithinRange(rpe, { min = null, cap } = {}) {
-  if (!isRpeWithinCap(rpe, cap)) return false;
+function isObservedRpeValid(rpe) {
+  if (rpe === null || rpe === undefined || rpe === '') return false;
+  const value = Number(rpe);
+  return Number.isFinite(value) && value >= 0 && value <= 10;
+}
+
+function isRpeWithinTarget(rpe, { min = null, cap } = {}) {
+  if (!isObservedRpeValid(rpe)) return false;
   const floor = min === null || min === undefined ? null : Number(min);
-  return floor === null || (Number.isFinite(floor) && Number(rpe) >= floor);
+  const ceiling = Number(cap);
+  return (floor === null || (Number.isFinite(floor) && Number(rpe) >= floor))
+    && Number.isFinite(ceiling) && Number(rpe) <= ceiling;
 }
 
 function getSuperMetaRpeConfig(superMeta, theme) {
@@ -1297,7 +1309,6 @@ function getSuperMetaRpeConfig(superMeta, theme) {
   return {
     min,
     cap,
-    options: [7, 8, 9].filter(value => value <= cap && (min === null || value >= min)),
     range: superMeta?.rpeRange || (theme === 'Hipertrofia' ? '7-8' : `${cap - 1}-${cap}`)
   };
 }
@@ -3414,6 +3425,7 @@ const App = {
     const theme = this.currentWorkout.theme;
     const rpeConfig = getSuperMetaRpeConfig(sm, theme);
     const rpeRange = rpeConfig.range;
+    const observedRpe = isObservedRpeValid(sm.rpe) ? Number(sm.rpe) : null;
     const est = Workout.estimate1RM(sm.weight, sm.reps);
     const serieLabel = sm.mode === 'carga' ? '1ª série (fresco)' : 'última série (AMRAP)';
     const editBlock = sm.mode === 'carga' ? `
@@ -3438,16 +3450,20 @@ const App = {
         <div class="sm-mode">MODO: ${sm.mode === 'carga' ? '+ CARGA' : '+ REPS'}</div>
         ${editBlock}
         <div class="sm-rpe">
-          <span class="sm-label">RPE</span>
-          ${rpeConfig.options.map(r => `<button class="sm-rpe-btn${sm.rpe===r?' active':''}" data-sm="${index}" data-rpe="${r}">${r}</button>`).join('')}
+          <label class="sm-label" for="sm-rpe-${index}">RPE real</label>
+          <input type="number" class="sm-rpe-input" id="sm-rpe-${index}" min="0" max="10" step="0.5" value="${observedRpe ?? ''}" placeholder="0–10">
         </div>
+        <div class="sm-rpe-warning" id="sm-rpe-warning-${index}" role="status" style="${observedRpe !== null && !isRpeWithinTarget(observedRpe, rpeConfig) ? '' : 'display:none;'}">RPE fora do alvo ${rpeRange}: registre o valor real; este esforço não será usado para recalibrar o 1RM.</div>
         <div class="sm-est" id="sm-est-${index}">1RM estimado: <strong>${est} kg</strong></div>
-        <div class="sm-cap">⛔ PARE no RPE ${rpeRange} — não vá à falha</div>
+        <div class="sm-cap">Alvo RPE ${rpeRange} · preserve a técnica e registre o esforço real, mesmo fora do alvo.</div>
       </div>`;
   },
 
   // Listeners do painel de super meta + estimativa ao vivo
   wireSuperMeta(div, index) {
+    const rpeConfig = getSuperMetaRpeConfig(
+      this.currentWorkout.exercises[index].actual.superMeta, this.currentWorkout.theme
+    );
     const refreshEst = () => {
       const sm = this.currentWorkout.exercises[index].actual.superMeta;
       const est = Workout.estimate1RM(sm.weight, sm.reps);
@@ -3480,15 +3496,19 @@ const App = {
         refreshEst();
       });
     });
-    div.querySelectorAll('.sm-rpe-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const sm = this.currentWorkout.exercises[index].actual.superMeta;
-        const r = parseInt(btn.dataset.rpe);
-        if (!isRpeWithinRange(r, rpeConfig)) return;
-        sm.rpe = (sm.rpe === r) ? null : r; // toggle
-        div.querySelectorAll('.sm-rpe-btn').forEach(b => b.classList.toggle('active', parseInt(b.dataset.rpe) === sm.rpe));
-        this.persistWorkout();
-      });
+    const rpeInput = div.querySelector(`#sm-rpe-${index}`);
+    rpeInput?.addEventListener('change', () => {
+      const sm = this.currentWorkout.exercises[index].actual.superMeta;
+      const rawValue = rpeInput.value;
+      const value = rawValue === '' ? null : Number(rawValue);
+      if (value !== null && !isObservedRpeValid(value)) {
+        rpeInput.value = sm.rpe ?? '';
+        return;
+      }
+      sm.rpe = value;
+      const warning = div.querySelector(`#sm-rpe-warning-${index}`);
+      if (warning) warning.style.display = value !== null && !isRpeWithinTarget(value, rpeConfig) ? '' : 'none';
+      this.persistWorkout();
     });
   },
 
@@ -3971,8 +3991,12 @@ const App = {
       sm.estimated1RM = est;
       const rpeConfig = getSuperMetaRpeConfig(sm, w.theme);
       const rpe = sm.rpe === null || sm.rpe === undefined || sm.rpe === '' ? rpeConfig.cap : Number(sm.rpe);
-      if (!isRpeWithinRange(rpe, rpeConfig)) {
-        sm.rpeExceededCap = true;
+      if (!isObservedRpeValid(rpe)) {
+        sm.rpeInvalid = true;
+        return;
+      }
+      if (!isRpeWithinTarget(rpe, rpeConfig)) {
+        sm.rpeOutsideTarget = true;
         return;
       }
       const entry = Workout.recalibrate(config, ex.lift, est, w.theme, { weight: sm.weight, reps: sm.reps, rpe });

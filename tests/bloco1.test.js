@@ -739,10 +739,11 @@ ok(w5BenchBeforeLadder.actual.superMeta.rpeCap === 8
    && Workout.rpeCap('Forca', WEEK_DATA[5].rpeCap) === 8,
    'S5 limita a super-meta de supino/terra a RPE 8 sem mudar o cap de outras semanas');
 const s5RpeUi = getSuperMetaRpeConfig(w5BenchBeforeLadder.actual.superMeta, 'Forca');
-ok(s5RpeUi.cap === 8 && s5RpeUi.options.join(',') === '7,8'
-   && s5RpeUi.range === '7-8' && isRpeWithinCap(8, s5RpeUi.cap)
-   && !isRpeWithinCap(9, s5RpeUi.cap) && !isRpeWithinCap(null, s5RpeUi.cap),
-   'UI da super-meta S5 só oferece RPE até 8 e a validação rejeita RPE 9');
+ok(s5RpeUi.cap === 8 && s5RpeUi.range === '7-8'
+   && isRpeWithinCap(8, s5RpeUi.cap)
+   && !isRpeWithinCap(9, s5RpeUi.cap) && !isRpeWithinCap(null, s5RpeUi.cap)
+   && /type="number" class="sm-rpe-input"[^>]*min="0" max="10" step="0.5"/.test(html),
+   'UI da super-meta exibe alvo da semana e campo permite registrar RPE observado 0–10');
 
 // S5: escadinha somente no agachamento primário; substitui 3×4 por 12 reps,
 // limita cargas ao trabalho anterior do ciclo e exige confirmação sem dor.

@@ -16,7 +16,7 @@ globalThis.localStorage = {
 const sandbox = {};
 new Function('globalThis', src.slice(0, cut > 0 ? cut : src.length) + ';globalThis.__x = {' +
   'BLOCO_DES694, WEEK_DATA, DAY_DEFS, EXECUTION_PROFILES, Workout, Storage, getDietWeekPlan, runLabel, formatHistoryExercise, ' +
-  'validateRunningPlanPayload, setApprovedRunningPlan, runTargetLabel, renderRunSegmentsDetail, getRunTimerTargetSeconds, getSuperMetaRpeConfig, isRpeWithinRange};')(sandbox);
+  'validateRunningPlanPayload, setApprovedRunningPlan, runTargetLabel, renderRunSegmentsDetail, getRunTimerTargetSeconds, getSuperMetaRpeConfig, isObservedRpeValid, isRpeWithinTarget};')(sandbox);
 const { BLOCO_DES694: B, WEEK_DATA, DAY_DEFS, EXECUTION_PROFILES: EP, Workout, Storage, getDietWeekPlan, runLabel } = sandbox.__x;
 
 let fail = 0;
@@ -42,6 +42,7 @@ for (const [wk, [theme, ps, pr, pp, ss, sr, sp]] of Object.entries(esperado)) {
 }
 const cfg = { oneRM: { squat: 150, bench: 110, deadlift: 200 }, oneRMHistory: [], currentWeek: 1, cycleId: `${B.id}:test` };
 const s5ExpectedLoads = { squat:100, bench:72.5, deadlift:142.5 };
+const s5SecondaryEstimates = { squat:90, bench:72.5, deadlift:127.5 };
 for (const day of DAY_DEFS.map((_, i) => i + 1)) {
   const workout = Workout.generateWorkout({ ...cfg, currentWeek:5 }, day);
   for (const ex of workout.exercises) {
@@ -54,9 +55,9 @@ for (const day of DAY_DEFS.map((_, i) => i + 1)) {
         && ex.actual.superMeta.rpeRange === '8–9',
         `S5 ${ex.lift}: ${s5ExpectedLoads[ex.lift]}kg aprovado, sem %, RPE 8–9`);
     } else {
-      ok(ex.planned.weight === null && !Object.hasOwn(ex.planned, 'percentage')
-        && /não foi aprovada/.test(ex.planned.loadInstruction),
-        `S5 ${ex.lift} secundário: kg em branco, não presumido`);
+      ok(ex.planned.weight === s5SecondaryEstimates[ex.lift] && !Object.hasOwn(ex.planned, 'percentage')
+        && /carga aprovada para S5/i.test(ex.planned.loadInstruction) && /ajuste normal permitido/i.test(ex.planned.loadInstruction),
+        `S5 ${ex.lift} secundário: carga aprovada ajustável ${s5SecondaryEstimates[ex.lift]}kg`);
     }
   }
 }
@@ -65,12 +66,14 @@ ok(Workout.rpeCap('Hipertrofia') === 8 && Workout.rpeCap('Hipertrofia', 9) === 9
   'só a S5 libera RPE 8–9; hipertrofia sem override continua no teto 8');
 const rpeDisplay = sandbox.__x.getSuperMetaRpeConfig({rpeCap:9,rpeMin:8,rpeRange:'8–9'}, 'Hipertrofia');
 ok(rpeDisplay.cap === 9 && rpeDisplay.min === 8 && rpeDisplay.range === '8–9'
-  && JSON.stringify(rpeDisplay.options) === JSON.stringify([8,9])
-  && sandbox.__x.isRpeWithinRange(8, rpeDisplay)
-  && sandbox.__x.isRpeWithinRange(9, rpeDisplay)
-  && !sandbox.__x.isRpeWithinRange(7, rpeDisplay)
-  && !sandbox.__x.isRpeWithinRange(10, rpeDisplay),
-  'super meta S5 oferece e aceita somente RPE 8–9');
+  && [0,7,8,9,10].every(r => sandbox.__x.isObservedRpeValid(r))
+  && !sandbox.__x.isObservedRpeValid(null) && !sandbox.__x.isObservedRpeValid('')
+  && !sandbox.__x.isObservedRpeValid(-0.5) && !sandbox.__x.isObservedRpeValid(10.5)
+  && sandbox.__x.isRpeWithinTarget(8, rpeDisplay)
+  && sandbox.__x.isRpeWithinTarget(9, rpeDisplay)
+  && !sandbox.__x.isRpeWithinTarget(7, rpeDisplay)
+  && !sandbox.__x.isRpeWithinTarget(10, rpeDisplay),
+  'S5 aceita registrar RPE observado 0–10 e distingue alvo 8–9');
 ok(Workout.rpeCap('Hipertrofia', 99) === 8
   && Workout.rpeCap('Hipertrofia', -1) === 8,
   'override de RPE inválido não enfraquece teto conservador do tema');
@@ -89,8 +92,8 @@ for (let wk = 1; wk <= 6; wk++) for (let d = 1; d <= DAY_DEFS.length; d++) {
       if (ex.actual.topSet) { console.error(`  top set em S${wk}D${d}`); erros++; }
       if (wk === 5) {
         const validPrimary = ex.type === 'primary' && Object.values(s5ExpectedLoads).includes(ex.planned.weight);
-        const validSecondary = ex.type === 'secondary' && ex.planned.weight === null
-          && /não foi aprovada/.test(ex.planned.loadInstruction);
+        const validSecondary = ex.type === 'secondary' && ex.planned.weight === s5SecondaryEstimates[ex.lift]
+          && /carga aprovada para S5/i.test(ex.planned.loadInstruction);
         if ((!validPrimary && !validSecondary) || ex.planned.percentage !== undefined) { console.error(`  carga S5 inválida S${wk}D${d}`); erros++; }
       } else if (!(ex.planned.weight > 0) || ex.planned.weight % 2.5 !== 0) {
         console.error(`  carga inválida S${wk}D${d}`); erros++;
