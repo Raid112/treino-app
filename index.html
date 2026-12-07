@@ -3009,8 +3009,10 @@ const App = {
     // Denominador e o TETO do bloco, nao um alvo: o alvo da semana e do contrato e o
     // app nao o conhece. Rotulado como teto pra nao ser lido como meta.
     const weekPlan = getApplicableRunningPlan(week, new Date());
-    const runTarget = weekPlan ? Math.round(weekPlan.totais.total_semanal_min) : BLOCO_DES694.corrida.volumeTetoMin;
-    const runTargetLabel = weekPlan ? 'min meta' : 'min teto';
+    const plannedWeeklyTotal = weekPlan?.totais?.total_semanal_min;
+    const hasPlannedWeeklyTotal = Number.isFinite(plannedWeeklyTotal) && plannedWeeklyTotal > 0;
+    const runTarget = hasPlannedWeeklyTotal ? Math.round(plannedWeeklyTotal) : BLOCO_DES694.corrida.volumeTetoMin;
+    const runTargetLabel = hasPlannedWeeklyTotal ? 'min meta' : 'min teto';
     const pct5k = Math.min((runDone / runTarget) * 100, 100);
     const noteHtml = wd.nota ? `<div class="week-summary-note">${wd.nota}</div>` : '';
     // Oculta apenas a transição concluída B2/S6 → B3; outros avisos permanecem.

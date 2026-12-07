@@ -34,6 +34,10 @@ try {
   await page.waitForTimeout(800);
   if (await page.locator('#passphrase-modal').isVisible()) await page.click('#btn-passphrase-cancel');
   assert.equal(await page.locator('#current-week').innerText(), '5');
+  // schema v2 has option durations, not an actual weekly total. Rendering S5
+  // must use the existing block ceiling instead of dereferencing legacy totals.
+  assert.match(await page.locator('#home').innerText(), /min teto/);
+  assert.doesNotMatch(await page.locator('#home').innerText(), /min meta/);
   await page.click('#session-picker .session-card[data-day="1"]');
   const selector = page.locator('#run-option-select');
   assert.equal(await selector.count(), 1);
