@@ -16,7 +16,7 @@ globalThis.localStorage = {
 const sandbox = {};
 new Function('globalThis', src.slice(0, cut > 0 ? cut : src.length) + ';globalThis.__x = {' +
   'BLOCO_DES694, WEEK_DATA, DAY_DEFS, EXECUTION_PROFILES, Workout, Storage, getDietWeekPlan, runLabel, formatHistoryExercise, ' +
-  'validateRunningPlanPayload, setApprovedRunningPlan, runTargetLabel, renderRunSegmentsDetail, getRunTimerTargetSeconds};')(sandbox);
+  'validateRunningPlanPayload, setApprovedRunningPlan, runTargetLabel, renderRunSegmentsDetail, getRunTimerTargetSeconds, getSuperMetaRpeConfig, isRpeWithinRange};')(sandbox);
 const { BLOCO_DES694: B, WEEK_DATA, DAY_DEFS, EXECUTION_PROFILES: EP, Workout, Storage, getDietWeekPlan, runLabel } = sandbox.__x;
 
 let fail = 0;
@@ -29,7 +29,7 @@ ok(Object.keys(WEEK_DATA).length === 6, 'WEEK_DATA tem 6 semanas');
 const esperado = {
   1: ['Hipertrofia', 4, 8, 70, 3, 8, 62.5], 2: ['Forca', 4, 5, 80, 3, 5, 72.5],
   3: ['Hipertrofia', 4, 8, 72.5, 3, 8, 65], 4: ['Hipertrofia', 3, 10, null, 3, 10, null],
-  5: ['Hipertrofia', 3, 12, 75, 2, 12, 65],   6: ['Forca', 3, 3, 87.5, 2, 5, 72.5]
+  5: ['Hipertrofia', 3, 12, null, 2, 12, null], 6: ['Forca', 3, 3, 87.5, 2, 5, 72.5]
 };
 for (const [wk, [theme, ps, pr, pp, ss, sr, sp]] of Object.entries(esperado)) {
   const w = WEEK_DATA[wk];
@@ -40,18 +40,42 @@ for (const [wk, [theme, ps, pr, pp, ss, sr, sp]] of Object.entries(esperado)) {
      `S${wk} sem top set, escadinha, deload ou teste 5K`);
   ok(!!EP[w.theme], `S${wk}: tema ${w.theme} existe em EXECUTION_PROFILES`);
 }
-const s5Pair = Workout.generateWorkout({ oneRM:{squat:150, bench:110, deadlift:200}, oneRMHistory:[], currentWeek:5, cycleId:`${B.id}:s5-contract` }, 3);
-const s5Primary = s5Pair.exercises.find(ex => ex.type === 'primary');
-const s5Secondary = s5Pair.exercises.find(ex => ex.type === 'secondary');
-ok(s5Primary?.planned.sets === 3 && s5Primary.planned.reps === 12
-  && s5Secondary?.planned.sets === 2 && s5Secondary.planned.reps === 12,
-  'S5 gerado mantém principal 3×12 e secundário 2×12');
-ok(s5Primary.planned.weight === Workout.calcWeight(110, 75)
-  && s5Secondary.planned.weight === Workout.calcWeight(150, 65),
-  'S5 mantém percentuais de carga propostos; nenhuma carga nova foi calculada');
+const cfg = { oneRM: { squat: 150, bench: 110, deadlift: 200 }, oneRMHistory: [], currentWeek: 1, cycleId: `${B.id}:test` };
+const s5ExpectedLoads = { squat:100, bench:72.5, deadlift:142.5 };
+for (const day of DAY_DEFS.map((_, i) => i + 1)) {
+  const workout = Workout.generateWorkout({ ...cfg, currentWeek:5 }, day);
+  for (const ex of workout.exercises) {
+    ok(ex.planned.sets === (ex.type === 'primary' ? 3 : 2) && ex.planned.reps === 12,
+      `S5 D${day} ${ex.lift} ${ex.type}: prescrição 3×12/2×12`);
+    if (ex.type === 'primary') {
+      ok(ex.planned.weight === s5ExpectedLoads[ex.lift]
+        && !Object.hasOwn(ex.planned, 'percentage')
+        && ex.actual.superMeta.rpeCap === 9 && ex.actual.superMeta.rpeMin === 8
+        && ex.actual.superMeta.rpeRange === '8–9',
+        `S5 ${ex.lift}: ${s5ExpectedLoads[ex.lift]}kg aprovado, sem %, RPE 8–9`);
+    } else {
+      ok(ex.planned.weight === null && !Object.hasOwn(ex.planned, 'percentage')
+        && /não foi aprovada/.test(ex.planned.loadInstruction),
+        `S5 ${ex.lift} secundário: kg em branco, não presumido`);
+    }
+  }
+}
+ok(Workout.rpeCap('Hipertrofia') === 8 && Workout.rpeCap('Hipertrofia', 9) === 9
+  && WEEK_DATA[5].rpeMin === 8 && WEEK_DATA[5].rpeRange === '8–9',
+  'só a S5 libera RPE 8–9; hipertrofia sem override continua no teto 8');
+const rpeDisplay = sandbox.__x.getSuperMetaRpeConfig({rpeCap:9,rpeMin:8,rpeRange:'8–9'}, 'Hipertrofia');
+ok(rpeDisplay.cap === 9 && rpeDisplay.min === 8 && rpeDisplay.range === '8–9'
+  && JSON.stringify(rpeDisplay.options) === JSON.stringify([8,9])
+  && sandbox.__x.isRpeWithinRange(8, rpeDisplay)
+  && sandbox.__x.isRpeWithinRange(9, rpeDisplay)
+  && !sandbox.__x.isRpeWithinRange(7, rpeDisplay)
+  && !sandbox.__x.isRpeWithinRange(10, rpeDisplay),
+  'super meta S5 oferece e aceita somente RPE 8–9');
+ok(Workout.rpeCap('Hipertrofia', 99) === 8
+  && Workout.rpeCap('Hipertrofia', -1) === 8,
+  'override de RPE inválido não enfraquece teto conservador do tema');
 ok(Object.values(WEEK_DATA).every(w => w.p.r > 1 && w.sec.r > 1), 'sem singles');
 
-const cfg = { oneRM: { squat: 150, bench: 110, deadlift: 200 }, oneRMHistory: [], currentWeek: 1, cycleId: `${B.id}:test` };
 for (const [lift, level, expected] of [['squat','primary',102.5], ['squat','secondary',92.5], ['bench','primary',75], ['bench','secondary',67.5], ['deadlift','primary',137.5], ['deadlift','secondary',122.5]]) {
   ok(Workout.s4Load(cfg.oneRM[lift], level) === expected, `S4 ${lift} ${level}: ${expected}kg (S3 −5%, piso 2,5kg)`);
 }
@@ -63,7 +87,15 @@ for (let wk = 1; wk <= 6; wk++) for (let d = 1; d <= DAY_DEFS.length; d++) {
     maxEx = Math.max(maxEx, w.exercises.length);
     for (const ex of w.exercises) {
       if (ex.actual.topSet) { console.error(`  top set em S${wk}D${d}`); erros++; }
-      if (!(ex.planned.weight > 0) || ex.planned.weight % 2.5 !== 0 || (wk === 4 && (!ex.planned.loadInstruction || ex.actual.superMeta !== null))) { console.error(`  carga inválida S${wk}D${d}`); erros++; }
+      if (wk === 5) {
+        const validPrimary = ex.type === 'primary' && Object.values(s5ExpectedLoads).includes(ex.planned.weight);
+        const validSecondary = ex.type === 'secondary' && ex.planned.weight === null
+          && /não foi aprovada/.test(ex.planned.loadInstruction);
+        if ((!validPrimary && !validSecondary) || ex.planned.percentage !== undefined) { console.error(`  carga S5 inválida S${wk}D${d}`); erros++; }
+      } else if (!(ex.planned.weight > 0) || ex.planned.weight % 2.5 !== 0) {
+        console.error(`  carga inválida S${wk}D${d}`); erros++;
+      }
+      if (wk === 4 && (!ex.planned.loadInstruction || ex.actual.superMeta !== null)) { console.error(`  regra manual S4D${d}`); erros++; }
     }
   } catch (e) { console.error(`  S${wk}D${d}: ${e.message}`); erros++; }
 }
@@ -87,6 +119,9 @@ for (const d of [1, 2, 3, 5]) {
   const before = localStorage.getItem('wu_history');
   const s4 = Workout.generateWorkout({ ...cfg, currentWeek:4 }, 1);
   ok(localStorage.getItem('wu_history') === before, 'gerar S4 não altera histórico anterior');
+  const s5 = Workout.generateWorkout({ ...cfg, currentWeek:5 }, 1);
+  ok(localStorage.getItem('wu_history') === before && s5.exercises[0].planned.weight === 100,
+    'gerar S5 usa carga aprovada sem alterar dados/histórico anterior');
   ok(/carga não registrada/.test(formatHistoryExercise({name:'Teste',planned:{reps:10,weight:null},actual:{weight:null}})), 'histórico sem carga informa ausência em vez de nullkg');
 }
 const s1d1 = Workout.generateWorkout({ ...cfg, currentWeek: 1 }, 1, new Date(2026, 10, 9, 12));

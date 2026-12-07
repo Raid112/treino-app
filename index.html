@@ -862,7 +862,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
   <div id="home" class="screen active">
     <div class="home-header">
       <h1>TREINO UNIFICADO</h1>
-      <div class="app-version">v41 · 07/12</div>
+      <div class="app-version">v42 · 07/12</div>
       <div class="week-nav">
         <button class="week-btn" id="btn-prev-week">&lt;</button>
         <span class="week-display">Semana <span id="current-week">1</span>/6</span>
@@ -990,19 +990,21 @@ const BLOCO_DES694 = {
   alvos: { teste5kMax: '34:00', pesoMa7Max: 105.5, e1rmMin: 446 }
 };
 
-// Forca do bloco 3 (decisao do Caio em 09/11/2026); S4 alterada para 3×10
-// com carga de partida derivada da prescrição S3. FB-2026-12-07-1 altera só as
-// reps S5: principal 3×12 e secundário 2×12, mantendo percentuais e demais regras.
-// Sem top set, sem deload fixo e sem teste 5K na S6 (teste suspenso desde
-// 26/10). Os % sao a carga de partida; a recalibragem corrige pelo levantado.
-// Temas reusam chaves existentes de EXECUTION_PROFILES de proposito.
+// Força do B3. FB-2026-12-07-1 definiu S5 3×12 / 2×12; FB-2026-12-07-4
+// substitui os percentuais da proposta de 8 reps por kg aprovados nos principais
+// e RPE alvo 8–9. Secundários mantêm 2×12 sem kg presumido: não houve aprovação.
+// Sem top set, sem deload fixo e sem teste 5K na S6 (suspenso desde 26/10).
+// Temas reusam chaves existentes de EXECUTION_PROFILES de propósito.
 const WEEK_DATA = {
   1: { theme:'Hipertrofia', block:'Hipertrofia (cut)', bn:1, p:{s:4,r:8,pct:70},   sec:{s:3,r:8,pct:62.5} },
   2: { theme:'Forca',       block:'Força (cut)',       bn:1, p:{s:4,r:5,pct:80},   sec:{s:3,r:5,pct:72.5} },
   3: { theme:'Hipertrofia', block:'Hipertrofia (cut)', bn:1, p:{s:4,r:8,pct:72.5}, sec:{s:3,r:8,pct:65} },
   4: { theme:'Hipertrofia', block:'Hipertrofia (cut)', bn:1, p:{s:3,r:10,pct:null}, sec:{s:3,r:10,pct:null}, manualLoad:true,
        nota:'3×10 a RPE 7–8: partida = prescrição S3 de 8 repetições calculada com o 1RM atual, reduzida em 5% e arredondada para baixo em passos de 2,5 kg. Ajuste pelo esforço; não é carga histórica realizada.' },
-  5: { theme:'Hipertrofia', block:'Hipertrofia (cut)', bn:1, p:{s:3,r:12,pct:75}, sec:{s:2,r:12,pct:65} },
+  5: { theme:'Hipertrofia', block:'Hipertrofia (cut)', bn:1, rpeCap:9, rpeMin:8, rpeRange:'8–9',
+       p:{s:3,r:12,pct:null,weightsByLift:{bench:72.5,squat:100,deadlift:142.5},
+          loadNote:'Carga aprovada para o principal; ajuste normal permitido sem obrigação de falha.'},
+       sec:{s:2,r:12,pct:null,loadNote:'Carga em kg do secundário não foi aprovada; escolha/ajuste a carga antes de iniciar.'} },
   6: { theme:'Forca',       block:'Força (cut)',       bn:1, p:{s:3,r:3,pct:87.5}, sec:{s:2,r:5,pct:72.5} }
 };
 
@@ -1280,12 +1282,23 @@ function isRpeWithinCap(rpe, cap) {
     && value >= 0 && value <= ceiling;
 }
 
+function isRpeWithinRange(rpe, { min = null, cap } = {}) {
+  if (!isRpeWithinCap(rpe, cap)) return false;
+  const floor = min === null || min === undefined ? null : Number(min);
+  return floor === null || (Number.isFinite(floor) && Number(rpe) >= floor);
+}
+
 function getSuperMetaRpeConfig(superMeta, theme) {
   const cap = Workout.rpeCap(theme, superMeta?.rpeCap);
+  const candidateMin = superMeta?.rpeMin;
+  const parsedMin = candidateMin === null || candidateMin === undefined || candidateMin === ''
+    ? null : Number(candidateMin);
+  const min = Number.isFinite(parsedMin) && parsedMin >= 0 && parsedMin <= cap ? parsedMin : null;
   return {
+    min,
     cap,
-    options: [7, 8, 9].filter(value => value <= cap),
-    range: theme === 'Hipertrofia' ? '7-8' : `${cap - 1}-${cap}`
+    options: [7, 8, 9].filter(value => value <= cap && (min === null || value >= min)),
+    range: superMeta?.rpeRange || (theme === 'Hipertrofia' ? '7-8' : `${cap - 1}-${cap}`)
   };
 }
 
@@ -2312,23 +2325,28 @@ const Workout = {
     const themeCap = theme === 'Hipertrofia' ? 8 : 9;
     const requestedCap = weekCap === null || weekCap === undefined || weekCap === ''
       ? NaN : Number(weekCap);
-    return Number.isFinite(requestedCap) ? Math.min(themeCap, requestedCap) : themeCap;
+    // Uma semana pode declarar um override apenas dentro do intervalo RPE do app.
+    // Sem override (ou dado malformado), mantém o freio do tema.
+    return Number.isFinite(requestedCap) && requestedCap >= 0 && requestedCap <= 9
+      ? requestedCap : themeCap;
   },
 
-  // Inicializa o objeto superMeta no exercicio foco. scheme = {s, r, pct}, weight = peso prescrito.
-  initSuperMeta(theme, scheme, weight, weekCap = null) {
+  // Inicializa a super meta no exercício foco. scheme = {s, r, pct}, weight = carga prescrita.
+  initSuperMeta(theme, scheme, weight, weekCap = null, weekData = {}) {
     const mode = this.superMetaMode(theme);
     if (!mode) return null;
     return {
       mode,
       rpeCap: this.rpeCap(theme, weekCap),
+      ...(Number.isFinite(weekData.rpeMin) ? { rpeMin: weekData.rpeMin } : {}),
+      ...(weekData.rpeRange ? { rpeRange: weekData.rpeRange } : {}),
       baseWeight: weight,
       baseReps: scheme.r,
-      weight,                                      // editavel se mode 'carga'
-      reps: scheme.r,                              // editavel se mode 'reps'
-      rpe: null,                                   // null = assumido = rpeCap(tema)
+      weight,
+      reps: scheme.r,
+      rpe: null,
       estimated1RM: null,
-      focusSetIndex: mode === 'carga' ? 0 : scheme.s - 1  // 1a serie (carga) | ultima (reps)
+      focusSetIndex: mode === 'carga' ? 0 : scheme.s - 1
     };
   },
 
@@ -2442,10 +2460,16 @@ const Workout = {
     if (dayDef.type === 'strength' && !base.special) {
       dayDef.exercises.forEach(ex => {
         const scheme = ex.level === 'primary' ? wd.p : wd.sec;
-        const w = wd.manualLoad ? this.s4Load(config.oneRM[ex.lift], ex.level) : this.calcWeight(config.oneRM[ex.lift], scheme.pct);
+        const fixedWeight = Number.isFinite(scheme.weightsByLift?.[ex.lift]) ? scheme.weightsByLift[ex.lift] : null;
+        const w = fixedWeight !== null ? fixedWeight
+          : wd.manualLoad ? this.s4Load(config.oneRM[ex.lift], ex.level)
+          : Number.isFinite(scheme.pct) ? this.calcWeight(config.oneRM[ex.lift], scheme.pct) : null;
         const ladder = this.initForceLadder(wd, ex, config);
-        const planned = { sets: scheme.s, reps: scheme.r, percentage: scheme.pct,
-          weight: ladder ? ladder.loadCapKg : w, ...(wd.manualLoad ? { loadInstruction: wd.nota } : {}) };
+        const planned = { sets: scheme.s, reps: scheme.r,
+          ...(Number.isFinite(scheme.pct) ? { percentage: scheme.pct } : {}),
+          weight: ladder ? ladder.loadCapKg : w,
+          ...(wd.manualLoad ? { loadInstruction: wd.nota } : scheme.loadNote ? { loadInstruction: scheme.loadNote } : {}),
+          ...(wd.rpeRange ? { rpeRange: wd.rpeRange } : {}) };
         if (ladder) Object.assign(planned, {
           ladderSteps: ladder.plannedSteps, loadCapKg: ladder.loadCapKg,
           loadSourceWeek: ladder.loadSourceWeek, loadBlocked: ladder.loadBlocked,
@@ -2455,7 +2479,7 @@ const Workout = {
           name: LIFT_NAMES[ex.lift], type: ex.level, lift: ex.lift,
           planned,
           actual: { weight: null, setsCompleted: 0, completedSetIndices: [],
-            superMeta: ladder || wd.manualLoad ? null : (ex.level === 'primary' ? this.initSuperMeta(wd.theme, scheme, w, wd.rpeCap) : null),
+            superMeta: ladder || wd.manualLoad ? null : (ex.level === 'primary' ? this.initSuperMeta(wd.theme, scheme, w, wd.rpeCap, wd) : null),
             topSet: ladder ? null : this.initTopSet(wd, ex, config),
             ...(ladder ? { ladderSteps: ladder.actualSteps, kneePain: null, ladderStopped: false, ladderStopReason: null } : {}) }
         });
@@ -2465,10 +2489,16 @@ const Workout = {
     if (dayDef.type === 'combined' && !base.special) {
       const ex = dayDef.strength;
       const scheme = ex.level === 'primary' ? wd.p : wd.sec;
-      const w = wd.manualLoad ? this.s4Load(config.oneRM[ex.lift], ex.level) : this.calcWeight(config.oneRM[ex.lift], scheme.pct);
+      const fixedWeight = Number.isFinite(scheme.weightsByLift?.[ex.lift]) ? scheme.weightsByLift[ex.lift] : null;
+      const w = fixedWeight !== null ? fixedWeight
+        : wd.manualLoad ? this.s4Load(config.oneRM[ex.lift], ex.level)
+        : Number.isFinite(scheme.pct) ? this.calcWeight(config.oneRM[ex.lift], scheme.pct) : null;
       const ladder = this.initForceLadder(wd, ex, config);
-      const planned = { sets: scheme.s, reps: scheme.r, percentage: scheme.pct,
-        weight: ladder ? ladder.loadCapKg : w, ...(wd.manualLoad ? { loadInstruction: wd.nota } : {}) };
+      const planned = { sets: scheme.s, reps: scheme.r,
+        ...(Number.isFinite(scheme.pct) ? { percentage: scheme.pct } : {}),
+        weight: ladder ? ladder.loadCapKg : w,
+        ...(wd.manualLoad ? { loadInstruction: wd.nota } : scheme.loadNote ? { loadInstruction: scheme.loadNote } : {}),
+        ...(wd.rpeRange ? { rpeRange: wd.rpeRange } : {}) };
       if (ladder) Object.assign(planned, {
         ladderSteps: ladder.plannedSteps, loadCapKg: ladder.loadCapKg,
         loadSourceWeek: ladder.loadSourceWeek, loadBlocked: ladder.loadBlocked,
@@ -2478,7 +2508,7 @@ const Workout = {
         name: LIFT_NAMES[ex.lift], type: ex.level, lift: ex.lift,
         planned,
         actual: { weight: null, setsCompleted: 0, completedSetIndices: [],
-          superMeta: ladder || wd.manualLoad ? null : (ex.level === 'primary' ? this.initSuperMeta(wd.theme, scheme, w, wd.rpeCap) : null),
+          superMeta: ladder || wd.manualLoad ? null : (ex.level === 'primary' ? this.initSuperMeta(wd.theme, scheme, w, wd.rpeCap, wd) : null),
           topSet: ladder ? null : this.initTopSet(wd, ex, config),
           ...(ladder ? { ladderSteps: ladder.actualSteps, kneePain: null, ladderStopped: false, ladderStopReason: null } : {}) }
       });
@@ -2956,13 +2986,19 @@ const App = {
         if (wd.manualLoad) {
           scheme = dd.exercises.map(e => `${LIFT_NAMES[e.lift]}: <strong class="cyan">${Workout.s4Load(config.oneRM[e.lift], e.level) ?? 'a ajustar'}${Workout.s4Load(config.oneRM[e.lift], e.level) == null ? '' : 'kg'}</strong>`).join(' · ') + ' · 3×10 · RPE 7–8';
         } else {
-          const w = Workout.calcWeight(config.oneRM[ex.lift], s.pct);
-          scheme = `${s.s}x${s.r} @ ${s.pct}% = <strong class="cyan">${w}kg</strong>`;
+          const fixedWeight = Number.isFinite(s.weightsByLift?.[ex.lift]) ? s.weightsByLift[ex.lift] : null;
+          const w = fixedWeight !== null ? fixedWeight
+            : Number.isFinite(s.pct) ? Workout.calcWeight(config.oneRM[ex.lift], s.pct) : null;
+          scheme = `${s.s}×${s.r} · ${Number.isFinite(s.pct) ? `${s.pct}% · ` : ''}${Number.isFinite(w) ? `<strong class="cyan">${w}kg</strong>` : '<strong class="cyan">kg não aprovado</strong>'}${wd.rpeRange ? ` · RPE ${wd.rpeRange}` : ''}`;
         }
       } else if (dd.type === 'combined' && wd.p && !wd.special) {
         const s = dd.strength.level === 'primary' ? wd.p : wd.sec;
-        const w = wd.manualLoad ? Workout.s4Load(config.oneRM[dd.strength.lift], dd.strength.level) : Workout.calcWeight(config.oneRM[dd.strength.lift], s.pct);
-        scheme = wd.manualLoad ? `${s.s}×${s.r} · ${LIFT_NAMES[dd.strength.lift]}: <strong class="purple">${w == null ? 'carga a ajustar' : `${w}kg`}</strong> · RPE 7–8 + <strong class="green">${cardRunLabel(dd)}</strong>` : `${s.s}x${s.r} @ ${s.pct}% = <strong class="purple">${w}kg</strong> + <strong class="green">${cardRunLabel(dd)}</strong>`;
+        const fixedWeight = Number.isFinite(s.weightsByLift?.[dd.strength.lift]) ? s.weightsByLift[dd.strength.lift] : null;
+        const w = fixedWeight !== null ? fixedWeight
+          : wd.manualLoad ? Workout.s4Load(config.oneRM[dd.strength.lift], dd.strength.level)
+          : Number.isFinite(s.pct) ? Workout.calcWeight(config.oneRM[dd.strength.lift], s.pct) : null;
+        const forceLabel = `${s.s}×${s.r} · ${Number.isFinite(s.pct) ? `${s.pct}% · ` : ''}${Number.isFinite(w) ? `<strong class="purple">${w}kg</strong>` : '<strong class="purple">kg não aprovado</strong>'}${wd.rpeRange ? ` · RPE ${wd.rpeRange}` : ''}`;
+        scheme = wd.manualLoad ? `${s.s}×${s.r} · ${LIFT_NAMES[dd.strength.lift]}: <strong class="purple">${w == null ? 'carga a ajustar' : `${w}kg`}</strong> · RPE 7–8 + <strong class="green">${cardRunLabel(dd)}</strong>` : `${forceLabel} + <strong class="green">${cardRunLabel(dd)}</strong>`;
       } else if (dd.type === 'running') {
         scheme = `<strong class="green">${cardRunLabel(dd)}</strong>`;
       } else if (dd.type === 'accessories') {
@@ -3037,11 +3073,14 @@ const App = {
     const titleClass = {cyan:'',green:'green',purple:'purple',amber:'amber'}[dd.color] || '';
 
     const ep = EXECUTION_PROFILES[w.theme];
+    const primarySuperMeta = w.exercises?.find(ex => ex.type === 'primary')?.actual?.superMeta;
+    const rpeSummary = w.exercises?.find(ex => ex.planned?.rpeRange)?.planned.rpeRange
+      || (primarySuperMeta ? getSuperMetaRpeConfig(primarySuperMeta, w.theme).range : ep?.rpe);
     const epHtml = ep ? `
       <div class="exec-profile">
         <span class="exec-badge">${ep.label}</span>
         <span class="exec-desc">${ep.desc}</span>
-        <span class="exec-rpe">RPE ${ep.rpe}</span>
+        <span class="exec-rpe">RPE ${rpeSummary}</span>
         <span class="exec-rest">Rest ${Math.floor(ep.restSec/60)}:${String(ep.restSec%60).padStart(2,'0')}</span>
       </div>` : '';
     document.getElementById('workout-header').innerHTML = `
@@ -3131,10 +3170,10 @@ const App = {
       </div>`;
     const schemeHtml = showLadder
       ? `<div class="exercise-scheme"><strong>Escadinha 5@RPE6 → 4@RPE7 → 3@RPE8</strong><br>Substitui 3×4; 12 reps totais, sem volume extra.</div>`
-      : ex.planned.loadInstruction ? `<div class="exercise-scheme bar-toggle" data-breakdown="bb-scheme-${index}"><strong>${ex.planned.sets}×${ex.planned.reps} · ${Number.isFinite(ex.planned.weight) ? `${ex.planned.weight}kg` : 'carga a ajustar'} · RPE 7–8</strong><br>${ex.planned.loadInstruction} <span class="bar-toggle-icon" id="icon-scheme-${index}">▼</span></div>
+      : ex.planned.loadInstruction ? `<div class="exercise-scheme bar-toggle" data-breakdown="bb-scheme-${index}"><strong>${ex.planned.sets}×${ex.planned.reps} · ${Number.isFinite(ex.planned.weight) ? `${ex.planned.weight} kg` : 'carga não definida'} · RPE ${ex.planned.rpeRange || '7–8'}</strong><br>${ex.planned.loadInstruction} <span class="bar-toggle-icon" id="icon-scheme-${index}">▼</span></div>
         <div class="bar-breakdown open" id="bb-scheme-${index}"><div class="bar-breakdown-inner">${bbHtml}</div></div>`
       : `<div class="exercise-scheme bar-toggle" data-breakdown="bb-scheme-${index}">
-          ${ex.planned.sets}×${ex.planned.reps} @ ${ex.planned.percentage}% = <strong>${ex.planned.weight}kg</strong>
+          ${ex.planned.sets}×${ex.planned.reps}${Number.isFinite(ex.planned.percentage) ? ` @ ${ex.planned.percentage}%` : ''} = <strong>${Number.isFinite(ex.planned.weight) ? `${ex.planned.weight}kg` : 'carga não definida'}</strong>
           <span class="bar-toggle-icon" id="icon-scheme-${index}">▼</span>
         </div>
         <div class="bar-breakdown open" id="bb-scheme-${index}"><div class="bar-breakdown-inner">${bbHtml}</div></div>`;
@@ -3445,7 +3484,7 @@ const App = {
       btn.addEventListener('click', () => {
         const sm = this.currentWorkout.exercises[index].actual.superMeta;
         const r = parseInt(btn.dataset.rpe);
-        if (!isRpeWithinCap(r, getSuperMetaRpeConfig(sm, this.currentWorkout.theme).cap)) return;
+        if (!isRpeWithinRange(r, rpeConfig)) return;
         sm.rpe = (sm.rpe === r) ? null : r; // toggle
         div.querySelectorAll('.sm-rpe-btn').forEach(b => b.classList.toggle('active', parseInt(b.dataset.rpe) === sm.rpe));
         this.persistWorkout();
@@ -3932,7 +3971,7 @@ const App = {
       sm.estimated1RM = est;
       const rpeConfig = getSuperMetaRpeConfig(sm, w.theme);
       const rpe = sm.rpe === null || sm.rpe === undefined || sm.rpe === '' ? rpeConfig.cap : Number(sm.rpe);
-      if (!isRpeWithinCap(rpe, rpeConfig.cap)) {
+      if (!isRpeWithinRange(rpe, rpeConfig)) {
         sm.rpeExceededCap = true;
         return;
       }
