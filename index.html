@@ -864,7 +864,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
   <div id="home" class="screen active">
     <div class="home-header">
       <h1>TREINO UNIFICADO</h1>
-      <div class="app-version">v44 · 07/12</div>
+      <div class="app-version">v45 · 07/12</div>
       <div class="week-nav">
         <button class="week-btn" id="btn-prev-week">&lt;</button>
         <span class="week-display">Semana <span id="current-week">1</span>/6</span>
@@ -996,6 +996,9 @@ const BLOCO_DES694 = {
 // substitui os percentuais da proposta de 8 reps por kg aprovados nos principais
 // e RPE alvo 8–9. S5 B3 aprovou secundários 2×12: agacho 90, supino 72,5,
 // terra 127,5 kg. Ajuste normal pelo esforço; isso não presume execução histórica.
+// FB-2026-12-07-2 (07/12, pós-treino): supino 3×8 a 72,5 e agacho 1×8+1×7 a 90
+// com RIR 1–3 → 12 reps nessa carga era inviável; cargas reduzidas ~7%
+// (supino 67,5; agacho principal 92,5; secundário 85). Terra não foi treinado: mantido.
 // Sem top set, sem deload fixo e sem teste 5K na S6 (suspenso desde 26/10).
 // Temas reusam chaves existentes de EXECUTION_PROFILES de propósito.
 const WEEK_DATA = {
@@ -1005,9 +1008,9 @@ const WEEK_DATA = {
   4: { theme:'Hipertrofia', block:'Hipertrofia (cut)', bn:1, p:{s:3,r:10,pct:null}, sec:{s:3,r:10,pct:null}, manualLoad:true,
        nota:'3×10 a RPE 7–8: partida = prescrição S3 de 8 repetições calculada com o 1RM atual, reduzida em 5% e arredondada para baixo em passos de 2,5 kg. Ajuste pelo esforço; não é carga histórica realizada.' },
   5: { theme:'Hipertrofia', block:'Hipertrofia (cut)', bn:1, rpeCap:9, rpeMin:8, rpeRange:'8–9',
-       p:{s:3,r:12,pct:null,weightsByLift:{bench:72.5,squat:100,deadlift:142.5},
+       p:{s:3,r:12,pct:null,weightsByLift:{bench:67.5,squat:92.5,deadlift:142.5},
           loadNote:'Carga aprovada para o principal; ajuste normal permitido sem obrigação de falha.'},
-       sec:{s:2,r:12,pct:null,weightsByLift:{squat:90,bench:72.5,deadlift:127.5},
+       sec:{s:2,r:12,pct:null,weightsByLift:{squat:85,bench:67.5,deadlift:127.5},
           loadNote:'Carga aprovada para S5; ajuste normal permitido pela técnica e esforço antes ou durante o treino. Não é registro de carga já executada.'} },
   6: { theme:'Forca',       block:'Força (cut)',       bn:1, p:{s:3,r:3,pct:87.5}, sec:{s:2,r:5,pct:72.5} }
 };

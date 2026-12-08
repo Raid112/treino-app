@@ -41,8 +41,8 @@ for (const [wk, [theme, ps, pr, pp, ss, sr, sp]] of Object.entries(esperado)) {
   ok(!!EP[w.theme], `S${wk}: tema ${w.theme} existe em EXECUTION_PROFILES`);
 }
 const cfg = { oneRM: { squat: 150, bench: 110, deadlift: 200 }, oneRMHistory: [], currentWeek: 1, cycleId: `${B.id}:test` };
-const s5ExpectedLoads = { squat:100, bench:72.5, deadlift:142.5 };
-const s5SecondaryEstimates = { squat:90, bench:72.5, deadlift:127.5 };
+const s5ExpectedLoads = { squat:92.5, bench:67.5, deadlift:142.5 };
+const s5SecondaryEstimates = { squat:85, bench:67.5, deadlift:127.5 };
 for (const day of DAY_DEFS.map((_, i) => i + 1)) {
   const workout = Workout.generateWorkout({ ...cfg, currentWeek:5 }, day);
   for (const ex of workout.exercises) {
@@ -123,7 +123,7 @@ for (const d of [1, 2, 3, 5]) {
   const s4 = Workout.generateWorkout({ ...cfg, currentWeek:4 }, 1);
   ok(localStorage.getItem('wu_history') === before, 'gerar S4 não altera histórico anterior');
   const s5 = Workout.generateWorkout({ ...cfg, currentWeek:5 }, 1);
-  ok(localStorage.getItem('wu_history') === before && s5.exercises[0].planned.weight === 100,
+  ok(localStorage.getItem('wu_history') === before && s5.exercises[0].planned.weight === 92.5,
     'gerar S5 usa carga aprovada sem alterar dados/histórico anterior');
   ok(/carga não registrada/.test(formatHistoryExercise({name:'Teste',planned:{reps:10,weight:null},actual:{weight:null}})), 'histórico sem carga informa ausência em vez de nullkg');
 }
