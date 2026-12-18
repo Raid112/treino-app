@@ -26,7 +26,7 @@ const sandbox = {
   }
 };
 new Function('globalThis', dataLayer + ';globalThis.__x = {' +
-  'loadApprovedRunningPlan, setApprovedRunningPlan, validateRunningPlanPayload, getApplicableRunningPlan, runTargetFor, renderRunSegmentsDetail, ' +
+  'loadApprovedRunningPlan, setApprovedRunningPlan, validateRunningPlanPayload, getApplicableRunningPlan, runTargetFor, renderRunSegmentsDetail, getRunPhaseAtElapsed, getRunTimerTargetSeconds, ' +
   'isStrengthDeloadWeek: week => !!WEEK_DATA[Number(week)]?.deload, ' +
   'getApprovedRunningPlan: () => APPROVED_RUNNING_PLAN' +
 '};')(sandbox);
@@ -107,6 +107,56 @@ test('approved long run overrides a legacy 5K test week', () => {
     { specialRun: '5k_test' }, 6, new Date(2026, 10, 4, 12));
   assert.equal(target.min, 80);
   assert.equal(target.source, 'review-aprovada');
+});
+
+test('accepts optional final easy recovery and FC cap on undated options', () => {
+  const plan = structuredClone(validPlan);
+  plan.schema_version = 2;
+  plan.semana_iso = '2026-W51';
+  plan.semana_bloco = 6;
+  plan.plan_mode = 'undated';
+  plan.session_selection = 'user_choice_per_workout';
+  plan.dates = null;
+  plan.slots = null;
+  plan.opcoes = [
+    { id: 'A', duracao_segundos: 2940, aquecimento_segundos: 300, repeticoes: 16,
+      forte_segundos: 20, recuperacao_leve_segundos: 120, final_leve_segundos: 400,
+      fc_cap: 162, esforco: 'forte controlado; sem sprint', recuperacao_pode_caminhar: true },
+    { id: 'B', duracao_segundos: 2940, aquecimento_segundos: 300, repeticoes: 17,
+      forte_segundos: 20, recuperacao_leve_segundos: 120, final_leve_segundos: 260,
+      fc_cap: 162, esforco: 'forte controlado; sem sprint', recuperacao_pode_caminhar: true },
+    { id: 'C', duracao_segundos: 2940, aquecimento_segundos: 300, repeticoes: 20,
+      forte_segundos: 20, recuperacao_leve_segundos: 100, final_leve_segundos: 240,
+      fc_cap: 162, esforco: 'forte controlado; sem sprint', recuperacao_pode_caminhar: true }
+  ];
+  plan.total_duracao_segundos = 8820;
+  delete plan.sessoes;
+  delete plan.totais;
+  assert.deepEqual(validateRunningPlanPayload(plan), { ok: true, errors: [] });
+  assert.equal(setApprovedRunningPlan(plan), true);
+  const selected = sandbox.__x.runTargetFor({ day: 1, run: 'base' }, {}, 6, new Date(2026, 11, 15, 12), 'A');
+  assert.equal(sandbox.__x.getRunTimerTargetSeconds(selected), 2940);
+  assert.equal(sandbox.__x.getRunPhaseAtElapsed(selected.selectedOption, 2540).phase, 'recuperacao_final');
+  assert.equal(sandbox.__x.getRunPhaseAtElapsed(selected.selectedOption, 2939).remainingSeconds, 1);
+  assert.equal(sandbox.__x.getRunPhaseAtElapsed(selected.selectedOption, 2940).phase, 'concluido');
+  assert.match(sandbox.__x.renderRunSegmentsDetail(selected), /FC máxima: ≤ 162 bpm/);
+  assert.match(sandbox.__x.renderRunSegmentsDetail(selected), /400s recuperação leve final/);
+  const invalidFinal = structuredClone(plan);
+  invalidFinal.opcoes[0].final_leve_segundos = 0;
+  assert.equal(validateRunningPlanPayload(invalidFinal).ok, false);
+  const invalidCap = structuredClone(plan);
+  invalidCap.opcoes[0].fc_cap = 163;
+  assert.equal(validateRunningPlanPayload(invalidCap).ok, false);
+
+  const legacy = structuredClone(plan);
+  for (const option of legacy.opcoes) {
+    delete option.final_leve_segundos;
+    delete option.fc_cap;
+    option.duracao_segundos = option.aquecimento_segundos
+      + option.repeticoes * (option.forte_segundos + option.recuperacao_leve_segundos);
+  }
+  legacy.total_duracao_segundos = legacy.opcoes.reduce((sum, option) => sum + option.duracao_segundos, 0);
+  assert.equal(validateRunningPlanPayload(legacy).ok, true, 'optional fields remain backward-compatible');
 });
 
 test('loads only a valid approved plan and stores it for the active consumer', async () => {
