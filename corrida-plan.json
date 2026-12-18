@@ -2,9 +2,9 @@
   "schema_version": 2,
   "status": "pronto",
   "natureza": "alvo_prescrito",
-  "semana_iso": "2026-W50",
+  "semana_iso": "2026-W51",
   "bloco_id": "B3-2026-11-09",
-  "semana_bloco": 5,
+  "semana_bloco": 6,
   "fase": "base",
   "plan_mode": "undated",
   "session_selection": "user_choice_per_workout",
@@ -12,45 +12,51 @@
   "slots": null,
   "approval": {
     "state": "approved",
-    "reference": "FB-2026-12-07-6; Caio aprovou: Boa fechamos publica",
-    "approved_at": "2026-12-07T19:02:40-03:00"
+    "reference": "FB-2026-12-17-1; Caio: publica pls",
+    "approved_at": "2026-12-17T22:18:20-03:00"
   },
   "source": {
-    "review_run_id": "LR4-2026-12-07-1000",
-    "prep_sha256": "64348f939b811655ddcc99310dd69a040eb4d2e92185ccb80ee057aaaa2b05f3",
-    "proposal_sha256": "2eec0aafc93b3f166906b817674bb44b147329fc05e2fc2df050f5e3e98049af"
+    "review_run_id": "LR4-2026-12-14-1000",
+    "prep_sha256": "2c8e6a6eac067677cfafff671fd7b95d7168754f70dba92ff3156fd1bd01508d",
+    "proposal_sha256": "c124761c6e3b09079f0faa75a7e22306e194a83c5ffdb5d45b527ee3ae9a41cd"
   },
   "opcoes": [
     {
       "id": "A",
-      "duracao_segundos": 2540,
+      "duracao_segundos": 2940,
       "aquecimento_segundos": 300,
       "repeticoes": 16,
       "forte_segundos": 20,
       "recuperacao_leve_segundos": 120,
       "esforco": "forte controlado; sem sprint",
-      "recuperacao_pode_caminhar": true
+      "recuperacao_pode_caminhar": true,
+      "final_leve_segundos": 400,
+      "fc_cap": 162
     },
     {
       "id": "B",
-      "duracao_segundos": 2680,
+      "duracao_segundos": 2940,
       "aquecimento_segundos": 300,
       "repeticoes": 17,
       "forte_segundos": 20,
       "recuperacao_leve_segundos": 120,
       "esforco": "forte controlado; sem sprint",
-      "recuperacao_pode_caminhar": true
+      "recuperacao_pode_caminhar": true,
+      "final_leve_segundos": 260,
+      "fc_cap": 162
     },
     {
       "id": "C",
-      "duracao_segundos": 2700,
+      "duracao_segundos": 2940,
       "aquecimento_segundos": 300,
       "repeticoes": 20,
       "forte_segundos": 20,
       "recuperacao_leve_segundos": 100,
       "esforco": "forte controlado; sem sprint",
-      "recuperacao_pode_caminhar": true
+      "recuperacao_pode_caminhar": true,
+      "final_leve_segundos": 240,
+      "fc_cap": 162
     }
   ],
-  "total_duracao_segundos": 7920
+  "total_duracao_segundos": 8820
 }
