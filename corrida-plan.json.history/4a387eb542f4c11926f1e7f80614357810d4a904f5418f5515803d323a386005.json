@@ -1,0 +1,56 @@
+{
+  "schema_version": 2,
+  "status": "pronto",
+  "natureza": "alvo_prescrito",
+  "semana_iso": "2026-W50",
+  "bloco_id": "B3-2026-11-09",
+  "semana_bloco": 5,
+  "fase": "base",
+  "plan_mode": "undated",
+  "session_selection": "user_choice_per_workout",
+  "dates": null,
+  "slots": null,
+  "approval": {
+    "state": "approved",
+    "reference": "FB-2026-12-07-6; Caio aprovou: Boa fechamos publica",
+    "approved_at": "2026-12-07T19:02:40-03:00"
+  },
+  "source": {
+    "review_run_id": "LR4-2026-12-07-1000",
+    "prep_sha256": "64348f939b811655ddcc99310dd69a040eb4d2e92185ccb80ee057aaaa2b05f3",
+    "proposal_sha256": "2eec0aafc93b3f166906b817674bb44b147329fc05e2fc2df050f5e3e98049af"
+  },
+  "opcoes": [
+    {
+      "id": "A",
+      "duracao_segundos": 2540,
+      "aquecimento_segundos": 300,
+      "repeticoes": 16,
+      "forte_segundos": 20,
+      "recuperacao_leve_segundos": 120,
+      "esforco": "forte controlado; sem sprint",
+      "recuperacao_pode_caminhar": true
+    },
+    {
+      "id": "B",
+      "duracao_segundos": 2680,
+      "aquecimento_segundos": 300,
+      "repeticoes": 17,
+      "forte_segundos": 20,
+      "recuperacao_leve_segundos": 120,
+      "esforco": "forte controlado; sem sprint",
+      "recuperacao_pode_caminhar": true
+    },
+    {
+      "id": "C",
+      "duracao_segundos": 2700,
+      "aquecimento_segundos": 300,
+      "repeticoes": 20,
+      "forte_segundos": 20,
+      "recuperacao_leve_segundos": 100,
+      "esforco": "forte controlado; sem sprint",
+      "recuperacao_pode_caminhar": true
+    }
+  ],
+  "total_duracao_segundos": 7920
+}
